@@ -1,6 +1,7 @@
 package com.medicare.service;
 
 import com.medicare.entity.*;
+import com.medicare.exception.BadRequestException;
 import com.medicare.repository.*;
 import com.medicare.security.UserPrincipal;
 import org.springframework.stereotype.Service;
@@ -220,13 +221,18 @@ public class DashboardReportService {
     public Map<String, Object> getAnalyticsReport(LocalDate startDate, LocalDate endDate) {
         LocalDate start = startDate != null ? startDate : LocalDate.now().minusDays(30);
         LocalDate end = endDate != null ? endDate : LocalDate.now();
+        if (start.isAfter(end)) {
+            throw new BadRequestException("Start date cannot be after end date");
+        }
 
         List<Patient> patients = patientRepository.findByRegistrationDateBetween(start, end);
         List<Appointment> appointments = appointmentRepository.findByDateBetween(start, end);
         List<Invoice> invoices = invoiceRepository.findByIssueDateBetween(start, end);
         List<PharmacySale> sales = pharmacySaleRepository.findBySaleDateBetween(start.atStartOfDay(), end.plusDays(1).atStartOfDay());
         List<LabTest> labTests = labTestRepository.findAllByOrderByRequestedAtDesc().stream()
-                .filter(l -> !l.getRequestedAt().toLocalDate().isBefore(start) && !l.getRequestedAt().toLocalDate().isAfter(end))
+                .filter(l -> l.getRequestedAt() != null
+                        && !l.getRequestedAt().toLocalDate().isBefore(start)
+                        && !l.getRequestedAt().toLocalDate().isAfter(end))
                 .toList();
 
         BigDecimal totalBilled = invoices.stream().map(Invoice::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
