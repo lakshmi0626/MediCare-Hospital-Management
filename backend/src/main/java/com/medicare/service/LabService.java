@@ -83,7 +83,12 @@ public class LabService {
                     .stream().map(this::toDto).toList();
         }
         if (statusStr != null && !statusStr.isBlank()) {
-            LabTestStatus st = LabTestStatus.valueOf(statusStr.trim().toUpperCase());
+            LabTestStatus st;
+            try {
+                st = LabTestStatus.valueOf(statusStr.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Invalid lab status: " + statusStr);
+            }
             return labTestRepository.findByStatusOrderByRequestedAtDesc(st).stream().map(this::toDto).toList();
         }
         return labTestRepository.findAllByOrderByRequestedAtDesc().stream().map(this::toDto).toList();
@@ -102,7 +107,7 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
         LabTest lt = new LabTest();
-        lt.setRequestCode(String.format("LAB-%d-%04d", LocalDate.now().getYear(), labTestRepository.count() + 1));
+        lt.setRequestCode(generateRequestCode());
         lt.setPatient(patient);
 
         if (req.doctorId() != null) {
@@ -149,6 +154,14 @@ public class LabService {
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid lab status: " + statusStr);
         }
+        if (lt.getStatus() == LabTestStatus.DELIVERED && next != LabTestStatus.DELIVERED) {
+            throw new BadRequestException("Cannot modify a delivered lab test report");
+        }
+        if (lt.getStatus() == LabTestStatus.COMPLETED
+                && next != LabTestStatus.COMPLETED
+                && next != LabTestStatus.DELIVERED) {
+            throw new BadRequestException("Completed lab test can only transition to DELIVERED");
+        }
         lt.setStatus(next);
         if (assignedTechUserId != null) {
             lt.setAssignedTech(userRepository.findById(assignedTechUserId)
@@ -156,7 +169,7 @@ public class LabService {
         }
         if (next == LabTestStatus.SAMPLE_COLLECTED && lt.getSampleCollectedAt() == null) {
             lt.setSampleCollectedAt(LocalDateTime.now());
-            lt.setSampleId(sampleId != null && !sampleId.isBlank() ? sampleId : "SMP-" + lt.getId());
+            lt.setSampleId(sampleId != null && !sampleId.isBlank() ? sampleId.trim() : "SMP-" + lt.getId());
         }
         lt = labTestRepository.save(lt);
         auditService.log("UPDATE_LAB_STATUS", "LAB_TEST", lt.getRequestCode(), "Status -> " + next.name());
@@ -167,6 +180,9 @@ public class LabService {
     public LabTestDto enterResult(Long labTestId, LabResultRequest req, UserPrincipal principal) {
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
+        if (lt.getStatus() == LabTestStatus.DELIVERED) {
+            throw new BadRequestException("Cannot modify results for an already delivered lab report");
+        }
 
         LabResult res = labResultRepository.findByLabTestId(labTestId).orElseGet(LabResult::new);
         res.setLabTest(lt);
@@ -232,6 +248,16 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
+    }
+
+    private String generateRequestCode() {
+        int year = LocalDate.now().getYear();
+        long seq = labTestRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("LAB-%d-%04d", year, seq++);
+        } while (labTestRepository.existsByRequestCode(code));
+        return code;
     }
 
     private void enforceReadAccess(LabTest lt, UserPrincipal principal) {

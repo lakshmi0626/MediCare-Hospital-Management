@@ -11,5 +11,6 @@ public interface LabTestRepository extends JpaRepository<LabTest, Long> {
     List<LabTest> findByDoctorIdOrderByRequestedAtDesc(Long doctorId);
     List<LabTest> findByStatusOrderByRequestedAtDesc(LabTestStatus status);
     List<LabTest> findAllByOrderByRequestedAtDesc();
+    boolean existsByRequestCode(String requestCode);
     long countByStatus(LabTestStatus status);
 }
