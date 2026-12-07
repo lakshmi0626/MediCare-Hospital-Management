@@ -204,6 +204,9 @@ public class BillingService {
         }
 
         BigDecimal amount = req.amount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Payment amount must be greater than zero");
+        }
         if (amount.compareTo(inv.getOutstandingBalance()) > 0) {
             throw new BadRequestException("Payment amount (" + amount + ") exceeds outstanding balance (" + inv.getOutstandingBalance() + ")");
         }
@@ -243,12 +246,22 @@ public class BillingService {
     public InvoiceDto refundInvoice(Long invoiceId) {
         Invoice inv = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+        if (inv.getStatus() == InvoiceStatus.REFUNDED) {
+            throw new BadRequestException("Invoice has already been refunded");
+        }
+        if (inv.getPaidAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Cannot refund an invoice with no recorded payments");
+        }
         inv.setStatus(InvoiceStatus.REFUNDED);
         inv.setOutstandingBalance(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         List<Payment> payments = paymentRepository.findByInvoiceIdOrderByPaidAtDesc(invoiceId);
         payments.forEach(p -> p.setStatus(PaymentStatus.REFUNDED));
         paymentRepository.saveAll(payments);
         inv = invoiceRepository.save(inv);
+        notificationService.notifyUser(inv.getPatient().getUser(),
+                "Invoice Refunded",
+                "Invoice " + inv.getInvoiceNumber() + " has been marked as refunded.",
+                "BILLING", "/billing");
         auditService.log("REFUND_INVOICE", "INVOICE", inv.getInvoiceNumber(), "Marked invoice refunded");
         return toInvoiceDto(inv);
     }
