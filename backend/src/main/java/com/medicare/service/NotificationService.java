@@ -1,0 +1,61 @@
+package com.medicare.service;
+
+import com.medicare.dto.OperationsDtos.NotificationDto;
+import com.medicare.entity.Notification;
+import com.medicare.entity.User;
+import com.medicare.exception.ForbiddenException;
+import com.medicare.exception.ResourceNotFoundException;
+import com.medicare.repository.NotificationRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class NotificationService {
+    private final NotificationRepository notificationRepository;
+
+    public NotificationService(NotificationRepository notificationRepository) {
+        this.notificationRepository = notificationRepository;
+    }
+
+    public void notifyUser(User user, String title, String message, String type, String linkPath) {
+        if (user == null) return;
+        Notification n = new Notification();
+        n.setUser(user);
+        n.setTitle(title);
+        n.setMessage(message);
+        n.setType(type != null ? type : "INFO");
+        n.setLinkPath(linkPath);
+        notificationRepository.save(n);
+    }
+
+    public List<NotificationDto> getUserNotifications(Long userId) {
+        return notificationRepository.findTop30ByUserIdOrderByCreatedAtDesc(userId)
+                .stream()
+                .map(n -> new NotificationDto(n.getId(), n.getTitle(), n.getMessage(), n.getType(), n.isReadFlag(), n.getLinkPath(), n.getCreatedAt()))
+                .toList();
+    }
+
+    public long getUnreadCount(Long userId) {
+        return notificationRepository.countByUserIdAndReadFlagFalse(userId);
+    }
+
+    @Transactional
+    public void markAsRead(Long notificationId, Long userId) {
+        Notification n = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
+        if (!n.getUser().getId().equals(userId)) {
+            throw new ForbiddenException("Cannot access another user's notification");
+        }
+        n.setReadFlag(true);
+        notificationRepository.save(n);
+    }
+
+    @Transactional
+    public void markAllAsRead(Long userId) {
+        List<Notification> list = notificationRepository.findTop30ByUserIdOrderByCreatedAtDesc(userId);
+        list.forEach(n -> n.setReadFlag(true));
+        notificationRepository.saveAll(list);
+    }
+}

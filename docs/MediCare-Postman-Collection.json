@@ -1,0 +1,70 @@
+{
+  "info": {
+    "name": "MediCare Hospital Management API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login Admin",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"admin\",\"password\":\"Admin@123\"}"
+        }
+      }
+    },
+    {
+      "name": "Dashboard - Get Role Metrics",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/dashboard"
+      }
+    },
+    {
+      "name": "Patients - List & Search",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/patients"
+      }
+    },
+    {
+      "name": "Appointments - Book",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"patientId\":1,\"doctorId\":1,\"appointmentDate\":\"2026-12-15\",\"startTime\":\"10:00:00\",\"reason\":\"Routine checkup\"}"
+        }
+      }
+    },
+    {
+      "name": "Billing - Create Invoice",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/billing/invoices",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"patientId\":1,\"discountAmount\":0,\"taxRate\":5,\"items\":[{\"itemType\":\"CONSULTATION\",\"description\":\"OPD Visit\",\"quantity\":1,\"unitPrice\":800}]}"
+        }
+      }
+    }
+  ]
+}

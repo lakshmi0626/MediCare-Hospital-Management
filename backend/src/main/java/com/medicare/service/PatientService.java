@@ -1,0 +1,173 @@
+package com.medicare.service;
+
+import com.medicare.dto.ClinicalDtos.PatientDto;
+import com.medicare.dto.ClinicalDtos.PatientRequest;
+import com.medicare.dto.OperationsDtos.PatientDocumentDto;
+import com.medicare.entity.*;
+import com.medicare.exception.ForbiddenException;
+import com.medicare.exception.ResourceNotFoundException;
+import com.medicare.repository.PatientDocumentRepository;
+import com.medicare.repository.PatientRepository;
+import com.medicare.repository.UserRepository;
+import com.medicare.security.UserPrincipal;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Service
+public class PatientService {
+    private final PatientRepository patientRepository;
+    private final PatientDocumentRepository documentRepository;
+    private final UserRepository userRepository;
+    private final FileStorageService fileStorageService;
+    private final AuditService auditService;
+
+    public PatientService(
+            PatientRepository patientRepository,
+            PatientDocumentRepository documentRepository,
+            UserRepository userRepository,
+            FileStorageService fileStorageService,
+            AuditService auditService) {
+        this.patientRepository = patientRepository;
+        this.documentRepository = documentRepository;
+        this.userRepository = userRepository;
+        this.fileStorageService = fileStorageService;
+        this.auditService = auditService;
+    }
+
+    public List<PatientDto> searchPatients(String search, String bloodGroup, String gender) {
+        return patientRepository.searchPatients(search, bloodGroup, gender)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public PatientDto getPatient(Long id, UserPrincipal principal) {
+        Patient patient = findAndCheckAccess(id, principal);
+        auditService.log("VIEW_PATIENT", "PATIENT", patient.getPatientCode(), "Accessed patient profile");
+        return toDto(patient);
+    }
+
+    @Transactional
+    public PatientDto createPatient(PatientRequest req) {
+        Patient p = new Patient();
+        p.setPatientCode(generatePatientCode());
+        applyRequest(p, req);
+        p.setRegistrationDate(LocalDate.now());
+        p.setActive(true);
+        p = patientRepository.save(p);
+        auditService.log("CREATE_PATIENT", "PATIENT", p.getPatientCode(), "Registered patient " + p.getFullName());
+        return toDto(p);
+    }
+
+    @Transactional
+    public PatientDto updatePatient(Long id, PatientRequest req, UserPrincipal principal) {
+        Patient p = findAndCheckAccess(id, principal);
+        applyRequest(p, req);
+        p = patientRepository.save(p);
+        auditService.log("UPDATE_PATIENT", "PATIENT", p.getPatientCode(), "Updated patient profile");
+        return toDto(p);
+    }
+
+    @Transactional
+    public PatientDocumentDto uploadDocument(Long patientId, MultipartFile file, String title, String documentType, String notes, UserPrincipal principal) {
+        Patient patient = findAndCheckAccess(patientId, principal);
+        FileStorageService.StoredFile stored = fileStorageService.store(file, "patient_" + patientId);
+
+        User uploader = userRepository.findById(principal.getId()).orElse(null);
+        PatientDocument doc = new PatientDocument();
+        doc.setPatient(patient);
+        doc.setUploadedBy(uploader);
+        doc.setTitle(title != null && !title.isBlank() ? title.trim() : stored.originalName());
+        doc.setDocumentType(documentType != null && !documentType.isBlank() ? documentType.trim() : "MEDICAL_RECORD");
+        doc.setFileName(stored.originalName());
+        doc.setStoredPath(stored.relativePath());
+        doc.setContentType(stored.contentType());
+        doc.setFileSizeBytes(stored.sizeBytes());
+        doc.setNotes(notes);
+        doc = documentRepository.save(doc);
+
+        auditService.log("UPLOAD_PATIENT_DOCUMENT", "PATIENT_DOCUMENT", doc.getId().toString(),
+                "Uploaded document " + doc.getFileName() + " for " + patient.getPatientCode());
+        return toDocumentDto(doc);
+    }
+
+    public List<PatientDocumentDto> listDocuments(Long patientId, UserPrincipal principal) {
+        findAndCheckAccess(patientId, principal);
+        return documentRepository.findByPatientIdOrderByUploadedAtDesc(patientId)
+                .stream()
+                .map(this::toDocumentDto)
+                .toList();
+    }
+
+    public DocumentResource loadDocument(Long documentId, UserPrincipal principal) {
+        PatientDocument doc = documentRepository.findById(documentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+        findAndCheckAccess(doc.getPatient().getId(), principal);
+        Resource resource = fileStorageService.loadAsResource(doc.getStoredPath());
+        auditService.log("DOWNLOAD_PATIENT_DOCUMENT", "PATIENT_DOCUMENT", documentId.toString(),
+                "Downloaded " + doc.getFileName());
+        return new DocumentResource(doc.getFileName(), doc.getContentType(), resource);
+    }
+
+    public Patient findAndCheckAccess(Long patientId, UserPrincipal principal) {
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
+        if (principal != null && principal.getRoleName() == RoleName.PATIENT) {
+            if (patient.getUser() == null || !patient.getUser().getId().equals(principal.getId())) {
+                throw new ForbiddenException("Patients may only access their own records");
+            }
+        }
+        return patient;
+    }
+
+    private void applyRequest(Patient p, PatientRequest req) {
+        p.setFullName(req.fullName().trim());
+        p.setDateOfBirth(req.dateOfBirth());
+        p.setGender(req.gender().trim());
+        p.setPhone(req.phone().trim());
+        p.setEmail(req.email() != null && !req.email().isBlank() ? req.email().trim().toLowerCase() : null);
+        p.setAddress(req.address());
+        p.setEmergencyContactName(req.emergencyContactName());
+        p.setEmergencyContactPhone(req.emergencyContactPhone());
+        p.setBloodGroup(req.bloodGroup());
+        p.setAllergies(req.allergies());
+        p.setChronicConditions(req.chronicConditions());
+    }
+
+    private String generatePatientCode() {
+        int year = LocalDate.now().getYear();
+        long count = patientRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("PAT-%d-%04d", year, count++);
+        } while (patientRepository.existsByPatientCode(code));
+        return code;
+    }
+
+    public PatientDto toDto(Patient p) {
+        return new PatientDto(
+                p.getId(), p.getPatientCode(),
+                p.getUser() != null ? p.getUser().getId() : null,
+                p.getFullName(), p.getDateOfBirth(), p.getGender(), p.getPhone(),
+                p.getEmail(), p.getAddress(), p.getEmergencyContactName(),
+                p.getEmergencyContactPhone(), p.getBloodGroup(), p.getAllergies(),
+                p.getChronicConditions(), p.getRegistrationDate(), p.isActive()
+        );
+    }
+
+    private PatientDocumentDto toDocumentDto(PatientDocument d) {
+        return new PatientDocumentDto(
+                d.getId(), d.getPatient().getId(), d.getTitle(), d.getDocumentType(),
+                d.getFileName(), d.getContentType(), d.getFileSizeBytes(), d.getNotes(),
+                d.getUploadedBy() != null ? d.getUploadedBy().getFullName() : "System",
+                d.getUploadedAt()
+        );
+    }
+
+    public record DocumentResource(String fileName, String contentType, Resource resource) {}
+}

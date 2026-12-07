@@ -1,0 +1,97 @@
+package com.medicare.service;
+
+import com.medicare.exception.BadRequestException;
+import com.medicare.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+public class FileStorageService {
+    private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "png", "jpg", "jpeg", "webp");
+    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
+            "application/pdf", "image/png", "image/jpeg", "image/webp"
+    );
+
+    private final Path rootUploadDir;
+
+    public FileStorageService(@Value("${medicare.storage.upload-dir:./uploads}") String uploadDir) {
+        this.rootUploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(this.rootUploadDir);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not initialize upload storage directory", ex);
+        }
+    }
+
+    public StoredFile store(MultipartFile file, String subFolder) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Uploaded file cannot be empty");
+        }
+        if (file.getSize() > MAX_FILE_BYTES) {
+            throw new BadRequestException("File size exceeds 10 MB limit");
+        }
+
+        String originalName = file.getOriginalFilename() == null ? "document" : Paths.get(file.getOriginalFilename()).getFileName().toString();
+        String sanitizedName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String ext = "";
+        int dotIdx = sanitizedName.lastIndexOf('.');
+        if (dotIdx > 0 && dotIdx < sanitizedName.length() - 1) {
+            ext = sanitizedName.substring(dotIdx + 1).toLowerCase();
+        }
+        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            throw new BadRequestException("Unsupported file type. Allowed: PDF, PNG, JPG, JPEG, WEBP");
+        }
+
+        String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType().toLowerCase();
+        if (!ALLOWED_CONTENT_TYPES.contains(contentType)) {
+            throw new BadRequestException("Invalid content type for medical file upload");
+        }
+
+        String safeFolder = subFolder.replaceAll("[^a-zA-Z0-9_-]", "");
+        Path targetDir = rootUploadDir.resolve(safeFolder).normalize();
+        if (!targetDir.startsWith(rootUploadDir)) {
+            throw new BadRequestException("Invalid storage path");
+        }
+
+        try {
+            Files.createDirectories(targetDir);
+            String storedFileName = UUID.randomUUID() + "_" + sanitizedName;
+            Path targetPath = targetDir.resolve(storedFileName).normalize();
+            if (!targetPath.startsWith(targetDir)) {
+                throw new BadRequestException("Invalid target filename");
+            }
+            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            String relativePath = safeFolder + "/" + storedFileName;
+            return new StoredFile(sanitizedName, relativePath, contentType, file.getSize());
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to store uploaded file", ex);
+        }
+    }
+
+    public Resource loadAsResource(String relativePath) {
+        try {
+            Path resolved = rootUploadDir.resolve(relativePath).normalize();
+            if (!resolved.startsWith(rootUploadDir) || !Files.exists(resolved)) {
+                throw new ResourceNotFoundException("Requested file not found");
+            }
+            return new UrlResource(resolved.toUri());
+        } catch (MalformedURLException ex) {
+            throw new ResourceNotFoundException("Invalid file reference");
+        }
+    }
+
+    public record StoredFile(String originalName, String relativePath, String contentType, long sizeBytes) {}
+}

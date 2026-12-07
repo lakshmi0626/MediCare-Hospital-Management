@@ -1,0 +1,235 @@
+package com.medicare.service;
+
+import com.medicare.dto.ClinicalDtos.*;
+import com.medicare.entity.*;
+import com.medicare.exception.BadRequestException;
+import com.medicare.exception.ConflictException;
+import com.medicare.exception.ResourceNotFoundException;
+import com.medicare.repository.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+public class DoctorService {
+    private final DoctorRepository doctorRepository;
+    private final DoctorAvailabilityRepository availabilityRepository;
+    private final DepartmentRepository departmentRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
+
+    public DoctorService(
+            DoctorRepository doctorRepository,
+            DoctorAvailabilityRepository availabilityRepository,
+            DepartmentRepository departmentRepository,
+            AppointmentRepository appointmentRepository,
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            AuditService auditService) {
+        this.doctorRepository = doctorRepository;
+        this.availabilityRepository = availabilityRepository;
+        this.departmentRepository = departmentRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
+    }
+
+    public List<DoctorDto> listDoctors(Long departmentId, boolean availableOnly) {
+        List<Doctor> doctors;
+        if (departmentId != null) {
+            doctors = availableOnly
+                    ? doctorRepository.findByDepartmentIdAndAvailableTrue(departmentId)
+                    : doctorRepository.findByDepartmentId(departmentId);
+        } else {
+            doctors = availableOnly
+                    ? doctorRepository.findByAvailableTrueOrderByFullNameAsc()
+                    : doctorRepository.findAll();
+        }
+        return doctors.stream().map(this::toDto).toList();
+    }
+
+    public DoctorDto getDoctor(Long id) {
+        return toDto(doctorRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found")));
+    }
+
+    @Transactional
+    public DoctorDto createDoctor(DoctorRequest req) {
+        Department dept = departmentRepository.findById(req.departmentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
+
+        Doctor doc = new Doctor();
+        doc.setDoctorCode(String.format("DOC-%d-%04d", LocalDate.now().getYear(), doctorRepository.count() + 1));
+        doc.setDepartment(dept);
+        doc.setFullName(req.fullName().trim());
+        doc.setSpecialization(req.specialization().trim());
+        doc.setQualification(req.qualification().trim());
+        doc.setExperienceYears(req.experienceYears());
+        doc.setPhone(req.phone().trim());
+        doc.setEmail(req.email().trim().toLowerCase());
+        doc.setConsultationFee(req.consultationFee());
+        doc.setBio(req.bio());
+        doc.setProfilePhotoUrl(req.profilePhotoUrl());
+        doc.setAvailable(req.available() == null || req.available());
+
+        if (req.username() != null && !req.username().isBlank() && req.password() != null && !req.password().isBlank()) {
+            if (userRepository.existsByUsername(req.username().trim())) {
+                throw new ConflictException("Username already exists");
+            }
+            if (userRepository.existsByEmail(doc.getEmail())) {
+                throw new ConflictException("Email already exists");
+            }
+            Role docRole = roleRepository.findByName(RoleName.DOCTOR)
+                    .orElseThrow(() -> new ResourceNotFoundException("DOCTOR role not found"));
+            User u = new User();
+            u.setUsername(req.username().trim());
+            u.setEmail(doc.getEmail());
+            u.setPasswordHash(passwordEncoder.encode(req.password()));
+            u.setFullName(doc.getFullName());
+            u.setPhone(doc.getPhone());
+            u.setRole(docRole);
+            u.setProfilePhotoUrl(doc.getProfilePhotoUrl());
+            u.setActive(true);
+            u = userRepository.save(u);
+            doc.setUser(u);
+        }
+
+        doc = doctorRepository.save(doc);
+
+        // Create default weekday availability (Mon-Fri 09:00-17:00) so newly added doctors are immediately bookable
+        for (DayOfWeek day : List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)) {
+            DoctorAvailability av = new DoctorAvailability();
+            av.setDoctor(doc);
+            av.setDayOfWeek(day);
+            av.setStartTime(LocalTime.of(9, 0));
+            av.setEndTime(LocalTime.of(17, 0));
+            av.setSlotDurationMinutes(30);
+            av.setActive(true);
+            availabilityRepository.save(av);
+        }
+
+        auditService.log("CREATE_DOCTOR", "DOCTOR", doc.getDoctorCode(), "Created doctor " + doc.getFullName());
+        return toDto(doc);
+    }
+
+    @Transactional
+    public DoctorDto updateDoctor(Long id, DoctorRequest req) {
+        Doctor doc = doctorRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+        Department dept = departmentRepository.findById(req.departmentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
+        doc.setDepartment(dept);
+        doc.setFullName(req.fullName().trim());
+        doc.setSpecialization(req.specialization().trim());
+        doc.setQualification(req.qualification().trim());
+        doc.setExperienceYears(req.experienceYears());
+        doc.setPhone(req.phone().trim());
+        doc.setEmail(req.email().trim().toLowerCase());
+        doc.setConsultationFee(req.consultationFee());
+        doc.setBio(req.bio());
+        doc.setProfilePhotoUrl(req.profilePhotoUrl());
+        if (req.available() != null) doc.setAvailable(req.available());
+        doc = doctorRepository.save(doc);
+
+        auditService.log("UPDATE_DOCTOR", "DOCTOR", doc.getDoctorCode(), "Updated doctor profile " + doc.getFullName());
+        return toDto(doc);
+    }
+
+    public List<AvailabilityDto> getAvailability(Long doctorId) {
+        return availabilityRepository.findByDoctorIdOrderByDayOfWeekAscStartTimeAsc(doctorId)
+                .stream()
+                .map(a -> new AvailabilityDto(a.getId(), doctorId, a.getDayOfWeek(), a.getStartTime(), a.getEndTime(), a.getSlotDurationMinutes(), a.isActive()))
+                .toList();
+    }
+
+    @Transactional
+    public AvailabilityDto saveAvailability(Long doctorId, AvailabilityRequest req) {
+        if (!req.endTime().isAfter(req.startTime())) {
+            throw new BadRequestException("End time must be after start time");
+        }
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+
+        DoctorAvailability av = availabilityRepository.findByDoctorIdOrderByDayOfWeekAscStartTimeAsc(doctorId).stream()
+                .filter(existing -> existing.getDayOfWeek() == req.dayOfWeek() && existing.getStartTime().equals(req.startTime()))
+                .findFirst()
+                .orElseGet(DoctorAvailability::new);
+
+        av.setDoctor(doctor);
+        av.setDayOfWeek(req.dayOfWeek());
+        av.setStartTime(req.startTime());
+        av.setEndTime(req.endTime());
+        av.setSlotDurationMinutes(req.slotDurationMinutes() > 0 ? req.slotDurationMinutes() : 30);
+        av.setActive(req.active() == null || req.active());
+        av = availabilityRepository.save(av);
+
+        auditService.log("UPDATE_DOCTOR_AVAILABILITY", "DOCTOR", doctor.getDoctorCode(),
+                "Updated availability for " + req.dayOfWeek());
+        return new AvailabilityDto(av.getId(), doctorId, av.getDayOfWeek(), av.getStartTime(), av.getEndTime(), av.getSlotDurationMinutes(), av.isActive());
+    }
+
+    @Transactional
+    public void deleteAvailability(Long availabilityId) {
+        availabilityRepository.deleteById(availabilityId);
+    }
+
+    public List<TimeSlotDto> getAvailableSlots(Long doctorId, LocalDate date) {
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
+        if (!doctor.isAvailable()) {
+            return List.of();
+        }
+        List<DoctorAvailability> windows = availabilityRepository
+                .findByDoctorIdAndDayOfWeekAndActiveTrueOrderByStartTimeAsc(doctorId, date.getDayOfWeek());
+        if (windows.isEmpty()) {
+            return List.of();
+        }
+
+        Set<LocalTime> bookedStartTimes = appointmentRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date)
+                .stream()
+                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getStatus() != AppointmentStatus.NO_SHOW)
+                .map(Appointment::getStartTime)
+                .collect(Collectors.toSet());
+
+        List<TimeSlotDto> slots = new ArrayList<>();
+        for (DoctorAvailability w : windows) {
+            int duration = Math.max(10, w.getSlotDurationMinutes());
+            LocalTime cursor = w.getStartTime();
+            while (!cursor.plusMinutes(duration).isAfter(w.getEndTime())) {
+                LocalTime slotEnd = cursor.plusMinutes(duration);
+                boolean isAvailable = !bookedStartTimes.contains(cursor);
+                if (date.equals(LocalDate.now()) && !cursor.isAfter(LocalTime.now())) {
+                    isAvailable = false;
+                }
+                slots.add(new TimeSlotDto(cursor, slotEnd, isAvailable));
+                cursor = slotEnd;
+            }
+        }
+        return slots;
+    }
+
+    public DoctorDto toDto(Doctor d) {
+        return new DoctorDto(
+                d.getId(), d.getDoctorCode(),
+                d.getUser() != null ? d.getUser().getId() : null,
+                d.getDepartment().getId(), d.getDepartment().getName(),
+                d.getFullName(), d.getSpecialization(), d.getQualification(),
+                d.getExperienceYears(), d.getPhone(), d.getEmail(),
+                d.getConsultationFee(), d.getBio(), d.getProfilePhotoUrl(), d.isAvailable()
+        );
+    }
+}
