@@ -18,4 +18,5 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
         ORDER BY m.name ASC
         """)
     List<Medicine> searchMedicines(@Param("search") String search, @Param("category") String category);
+    boolean existsByMedicineCode(String medicineCode);
 }

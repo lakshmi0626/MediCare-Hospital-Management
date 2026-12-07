@@ -53,7 +53,7 @@ public class PharmacyService {
     @Transactional
     public MedicineDto createMedicine(MedicineRequest req) {
         Medicine m = new Medicine();
-        m.setMedicineCode(String.format("MED-%04d", medicineRepository.count() + 1));
+        m.setMedicineCode(generateMedicineCode());
         applyMedicineRequest(m, req);
         m = medicineRepository.save(m);
         auditService.log("CREATE_MEDICINE", "MEDICINE", m.getMedicineCode(), "Added medicine " + m.getName());
@@ -81,6 +81,9 @@ public class PharmacyService {
     public MedicineBatchDto addBatch(MedicineBatchRequest req) {
         Medicine med = medicineRepository.findById(req.medicineId())
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found"));
+        if (req.expiryDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Cannot add an already expired medicine batch");
+        }
         if (batchRepository.findByMedicineIdAndBatchNumber(med.getId(), req.batchNumber().trim()).isPresent()) {
             throw new ConflictException("Batch number already exists for this medicine");
         }
@@ -139,7 +142,7 @@ public class PharmacyService {
         }
 
         PharmacySale sale = new PharmacySale();
-        sale.setSaleCode(String.format("PHM-%d-%04d", LocalDate.now().getYear(), saleRepository.count() + 1));
+        sale.setSaleCode(generateSaleCode());
         if (req.patientId() != null) {
             Patient p = patientRepository.findById(req.patientId())
                     .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
@@ -151,6 +154,9 @@ public class PharmacyService {
         if (req.prescriptionId() != null) {
             Prescription rx = prescriptionRepository.findById(req.prescriptionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Prescription not found"));
+            if (rx.isDispensed()) {
+                throw new BadRequestException("Prescription has already been dispensed");
+            }
             sale.setPrescription(rx);
             rx.setDispensed(true);
             prescriptionRepository.save(rx);
@@ -207,7 +213,13 @@ public class PharmacyService {
         }
 
         BigDecimal discount = req.discount() != null ? req.discount() : BigDecimal.ZERO;
+        if (discount.compareTo(BigDecimal.ZERO) < 0 || discount.compareTo(subtotal) > 0) {
+            throw new BadRequestException("Discount must be between 0 and subtotal");
+        }
         BigDecimal tax = req.tax() != null ? req.tax() : BigDecimal.ZERO;
+        if (tax.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("Tax cannot be negative");
+        }
         BigDecimal total = subtotal.subtract(discount).add(tax).max(BigDecimal.ZERO);
 
         sale.setSubtotal(subtotal);
@@ -221,6 +233,25 @@ public class PharmacyService {
         auditService.log("DISPENSE_MEDICINE", "PHARMACY_SALE", sale.getSaleCode(),
                 "Completed pharmacy sale total=" + sale.getTotalAmount());
         return toSaleDto(sale);
+    }
+
+    private String generateMedicineCode() {
+        long seq = medicineRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("MED-%04d", seq++);
+        } while (medicineRepository.existsByMedicineCode(code));
+        return code;
+    }
+
+    private String generateSaleCode() {
+        int year = LocalDate.now().getYear();
+        long seq = saleRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("PHM-%d-%04d", year, seq++);
+        } while (saleRepository.existsBySaleCode(code));
+        return code;
     }
 
     private BigDecimal addSaleLineItem(PharmacySale sale, Medicine med, MedicineBatch batch, int qty) {
