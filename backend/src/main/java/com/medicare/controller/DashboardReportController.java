@@ -1,6 +1,7 @@
 package com.medicare.controller;
 
 import com.medicare.dto.OperationsDtos.NotificationDto;
+import com.medicare.exception.BadRequestException;
 import com.medicare.security.UserPrincipal;
 import com.medicare.service.DashboardReportService;
 import com.medicare.service.NotificationService;
@@ -15,11 +16,17 @@ import org.springframework.web.bind.annotation.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api")
 public class DashboardReportController {
+    private static final Set<String> ALLOWED_REPORT_TYPES = Set.of(
+            "departments", "doctors", "stock", "pending-payments"
+    );
+
     private final DashboardReportService dashboardReportService;
     private final NotificationService notificationService;
 
@@ -49,10 +56,11 @@ public class DashboardReportController {
             @RequestParam(defaultValue = "departments") String type,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        String csv = dashboardReportService.exportCsvReport(type, startDate, endDate);
+        String safeType = normalizeReportType(type);
+        String csv = dashboardReportService.exportCsvReport(safeType, startDate, endDate);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/csv"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"medicare-report-" + type + ".csv\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"medicare-report-" + safeType + ".csv\"")
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -62,11 +70,20 @@ public class DashboardReportController {
             @RequestParam(defaultValue = "departments") String type,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        byte[] pdf = dashboardReportService.exportPdfReport(type, startDate, endDate);
+        String safeType = normalizeReportType(type);
+        byte[] pdf = dashboardReportService.exportPdfReport(safeType, startDate, endDate);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"medicare-report-" + type + ".pdf\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"medicare-report-" + safeType + ".pdf\"")
                 .body(pdf);
+    }
+
+    private String normalizeReportType(String type) {
+        String normalized = type == null ? "departments" : type.trim().toLowerCase(Locale.ROOT);
+        if (!ALLOWED_REPORT_TYPES.contains(normalized)) {
+            throw new BadRequestException("Unsupported report type: " + type);
+        }
+        return normalized;
     }
 
     @GetMapping("/notifications")

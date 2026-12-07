@@ -1,6 +1,7 @@
 package com.medicare.service;
 
 import com.medicare.entity.*;
+import com.medicare.exception.BadRequestException;
 import com.medicare.repository.*;
 import com.medicare.security.UserPrincipal;
 import org.springframework.stereotype.Service;
@@ -220,13 +221,18 @@ public class DashboardReportService {
     public Map<String, Object> getAnalyticsReport(LocalDate startDate, LocalDate endDate) {
         LocalDate start = startDate != null ? startDate : LocalDate.now().minusDays(30);
         LocalDate end = endDate != null ? endDate : LocalDate.now();
+        if (start.isAfter(end)) {
+            throw new BadRequestException("Start date cannot be after end date");
+        }
 
         List<Patient> patients = patientRepository.findByRegistrationDateBetween(start, end);
         List<Appointment> appointments = appointmentRepository.findByDateBetween(start, end);
         List<Invoice> invoices = invoiceRepository.findByIssueDateBetween(start, end);
         List<PharmacySale> sales = pharmacySaleRepository.findBySaleDateBetween(start.atStartOfDay(), end.plusDays(1).atStartOfDay());
         List<LabTest> labTests = labTestRepository.findAllByOrderByRequestedAtDesc().stream()
-                .filter(l -> !l.getRequestedAt().toLocalDate().isBefore(start) && !l.getRequestedAt().toLocalDate().isAfter(end))
+                .filter(l -> l.getRequestedAt() != null
+                        && !l.getRequestedAt().toLocalDate().isBefore(start)
+                        && !l.getRequestedAt().toLocalDate().isAfter(end))
                 .toList();
 
         BigDecimal totalBilled = invoices.stream().map(Invoice::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -332,7 +338,8 @@ public class DashboardReportService {
     public String exportCsvReport(String reportType, LocalDate startDate, LocalDate endDate) {
         Map<String, Object> report = getAnalyticsReport(startDate, endDate);
         StringBuilder sb = new StringBuilder();
-        switch (reportType.toLowerCase()) {
+        String normalizedType = reportType == null ? "departments" : reportType.trim().toLowerCase(Locale.ENGLISH);
+        switch (normalizedType) {
             case "doctors" -> {
                 sb.append("Doctor Name,Total Appointments,Completed,Cancelled\n");
                 @SuppressWarnings("unchecked")
@@ -399,7 +406,8 @@ public class DashboardReportService {
         List<List<String>> rows = new ArrayList<>();
         String title;
 
-        switch (reportType.toLowerCase()) {
+        String normalizedType = reportType == null ? "departments" : reportType.trim().toLowerCase(Locale.ENGLISH);
+        switch (normalizedType) {
             case "doctors" -> {
                 title = "Doctor Appointment Statistics (" + report.get("startDate") + " to " + report.get("endDate") + ")";
                 headers = List.of("Doctor Name", "Total Appointments", "Completed", "Cancelled");
@@ -446,8 +454,14 @@ public class DashboardReportService {
         return pdfService.generateAnalyticsReportPdf(title, headers, rows, settings, summaryMetrics);
     }
 
-    private String csv(Object val) {
+    String csv(Object val) {
         String s = val == null ? "" : String.valueOf(val);
+        if (!s.isEmpty()) {
+            char first = s.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                s = "'" + s;
+            }
+        }
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 }
