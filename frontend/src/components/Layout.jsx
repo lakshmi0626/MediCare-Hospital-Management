@@ -66,6 +66,18 @@ export default function Layout() {
     fetchNotifications();
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!notifOpen && !sidebarOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setNotifOpen(false);
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [notifOpen, sidebarOpen]);
+
   const handleMarkRead = async (id) => {
     await api.patch(`/notifications/${id}/read`);
     fetchNotifications();
@@ -115,12 +127,13 @@ export default function Layout() {
             type="button"
             className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-emerald-900/40"
             onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation menu"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {visibleNav.map((item) => {
             const Icon = item.icon;
             return (
@@ -212,6 +225,8 @@ export default function Layout() {
                 onClick={() => setNotifOpen((o) => !o)}
                 className="relative p-2 rounded-xl border border-slate-200 dark:border-emerald-900/70 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                 aria-label="Notifications"
+                aria-expanded={notifOpen}
+                aria-haspopup="true"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
@@ -240,14 +255,15 @@ export default function Layout() {
                       <p className="p-4 text-xs text-slate-500 text-center">No notifications</p>
                     ) : (
                       notifications.map((n) => (
-                        <div
+                        <button
                           key={n.id}
+                          type="button"
                           onClick={() => {
                             if (!n.readFlag) handleMarkRead(n.id);
                             if (n.linkPath) navigate(n.linkPath);
                             setNotifOpen(false);
                           }}
-                          className={`p-3.5 cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 ${
+                          className={`w-full text-left p-3.5 cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 ${
                             !n.readFlag ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''
                           }`}
                         >
@@ -257,7 +273,7 @@ export default function Layout() {
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{n.message}</p>
                           <p className="text-[11px] text-slate-400 mt-1">{formatDateTime(n.createdAt)}</p>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
