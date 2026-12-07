@@ -1,0 +1,104 @@
+package com.medicare;
+
+import com.medicare.dto.ClinicalDtos.AppointmentDto;
+import com.medicare.dto.ClinicalDtos.AppointmentRequest;
+import com.medicare.dto.ClinicalDtos.RescheduleRequest;
+import com.medicare.dto.OperationsDtos.LabResultRequest;
+import com.medicare.dto.OperationsDtos.LabTestDto;
+import com.medicare.dto.OperationsDtos.LabTestRequest;
+import com.medicare.exception.BadRequestException;
+import com.medicare.service.AppointmentService;
+import com.medicare.service.LabService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class ClinicalWorkflowUnitTest {
+
+    @Autowired
+    private AppointmentService appointmentService;
+
+    @Autowired
+    private LabService labService;
+
+    @Test
+    void appointmentServiceRejectsPastDatesInvalidRescheduleAndClosedReminders() {
+        LocalDate yesterday = LocalDate.now().minusDays(1);
+        AppointmentRequest pastReq = new AppointmentRequest(
+                1L, 1L, null, yesterday, LocalTime.of(10, 0), LocalTime.of(10, 30), "Past visit", null);
+
+        assertThatThrownBy(() -> appointmentService.bookAppointment(pastReq, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("past");
+
+        LocalDate futureDate = LocalDate.now().plusDays(15);
+        AppointmentDto created = appointmentService.bookAppointment(
+                new AppointmentRequest(1L, 1L, null, futureDate, LocalTime.of(16, 0), LocalTime.of(16, 30), "Checkup", null),
+                null);
+        assertThat(created.appointmentCode()).startsWith("APT-");
+
+        // Invalid end time on reschedule -> 400
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(futureDate.plusDays(1), LocalTime.of(11, 0), LocalTime.of(10, 30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("End time");
+
+        // Cancel appointment -> cannot send reminder or transition status back to SCHEDULED
+        appointmentService.updateStatus(created.id(), "CANCELLED", null);
+
+        assertThatThrownBy(() -> appointmentService.sendReminder(created.id()))
+                .isInstanceOf(BadRequestException.class);
+
+        assertThatThrownBy(() -> appointmentService.updateStatus(created.id(), "SCHEDULED", null))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void labServiceRejectsInvalidStatusFiltersAndTerminalTransitions() {
+        assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invalid lab status");
+
+        LabTestDto lab = labService.createLabRequest(
+                new LabTestRequest(1L, 1L, null, null, "Thyroid Panel", "Endocrinology", null, "ROUTINE", "Morning fasting"),
+                null);
+        assertThat(lab.requestCode()).startsWith("LAB-");
+
+        labService.enterResult(
+                lab.id(),
+                new LabResultRequest("2.4", "0.4-4.0", "mIU/L", "NORMAL", null),
+                null);
+
+        // Completed lab test cannot revert to PROCESSING
+        assertThatThrownBy(() -> labService.updateStatus(lab.id(), "PROCESSING", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("DELIVERED");
+
+        // Transitioning COMPLETED -> DELIVERED succeeds, then DELIVERED is immutable
+        labService.updateStatus(lab.id(), "DELIVERED", null, null);
+
+        assertThatThrownBy(() -> labService.updateStatus(lab.id(), "COMPLETED", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("delivered");
+
+        assertThatThrownBy(() -> labService.enterResult(
+                lab.id(),
+                new LabResultRequest("2.5", "0.4-4.0", "mIU/L", "NORMAL", null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("delivered");
+    }
+}
