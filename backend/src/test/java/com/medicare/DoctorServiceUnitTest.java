@@ -1,0 +1,62 @@
+package com.medicare;
+
+import com.medicare.dto.ClinicalDtos.AvailabilityRequest;
+import com.medicare.dto.ClinicalDtos.DoctorDto;
+import com.medicare.dto.ClinicalDtos.DoctorRequest;
+import com.medicare.exception.BadRequestException;
+import com.medicare.exception.ResourceNotFoundException;
+import com.medicare.service.DoctorService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class DoctorServiceUnitTest {
+
+    @Autowired
+    private DoctorService doctorService;
+
+    @Test
+    void rejectsNegativeDoctorFeeOrExperienceAndMissingAvailability() {
+        DoctorRequest negativeFee = new DoctorRequest(
+                "Dr. Neg", 1L, "Cardiology", "MD", 5, "9876543210", "neg@medicare.example",
+                new BigDecimal("-10.00"), null, null, true, null, null);
+        assertThatThrownBy(() -> doctorService.createDoctor(negativeFee))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Consultation fee");
+
+        DoctorRequest negativeExp = new DoctorRequest(
+                "Dr. Neg", 1L, "Cardiology", "MD", -1, "9876543210", "neg2@medicare.example",
+                new BigDecimal("500.00"), null, null, true, null, null);
+        assertThatThrownBy(() -> doctorService.createDoctor(negativeExp))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Experience");
+
+        assertThatThrownBy(() -> doctorService.deleteAvailability(999999L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void createsDoctorWithUniqueCodeAndClampsSlotDuration() {
+        DoctorDto created = doctorService.createDoctor(new DoctorRequest(
+                "Dr. Valid", 1L, "Cardiology", "DM", 8, "9876501234", "valid.doc@medicare.example",
+                new BigDecimal("700.00"), null, null, true, null, null));
+        assertThat(created.doctorCode()).startsWith("DOC-");
+
+        var saved = doctorService.saveAvailability(
+                created.id(),
+                new AvailabilityRequest(DayOfWeek.SATURDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), 5, true));
+        assertThat(saved.slotDurationMinutes()).isEqualTo(10);
+    }
+}
