@@ -332,7 +332,8 @@ public class DashboardReportService {
     public String exportCsvReport(String reportType, LocalDate startDate, LocalDate endDate) {
         Map<String, Object> report = getAnalyticsReport(startDate, endDate);
         StringBuilder sb = new StringBuilder();
-        switch (reportType.toLowerCase()) {
+        String normalizedType = reportType == null ? "departments" : reportType.trim().toLowerCase(Locale.ENGLISH);
+        switch (normalizedType) {
             case "doctors" -> {
                 sb.append("Doctor Name,Total Appointments,Completed,Cancelled\n");
                 @SuppressWarnings("unchecked")
@@ -399,7 +400,8 @@ public class DashboardReportService {
         List<List<String>> rows = new ArrayList<>();
         String title;
 
-        switch (reportType.toLowerCase()) {
+        String normalizedType = reportType == null ? "departments" : reportType.trim().toLowerCase(Locale.ENGLISH);
+        switch (normalizedType) {
             case "doctors" -> {
                 title = "Doctor Appointment Statistics (" + report.get("startDate") + " to " + report.get("endDate") + ")";
                 headers = List.of("Doctor Name", "Total Appointments", "Completed", "Cancelled");
@@ -446,8 +448,14 @@ public class DashboardReportService {
         return pdfService.generateAnalyticsReportPdf(title, headers, rows, settings, summaryMetrics);
     }
 
-    private String csv(Object val) {
+    String csv(Object val) {
         String s = val == null ? "" : String.valueOf(val);
+        if (!s.isEmpty()) {
+            char first = s.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                s = "'" + s;
+            }
+        }
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 }
