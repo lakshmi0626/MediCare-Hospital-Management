@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -70,8 +71,14 @@ public class HospitalSetupService {
     public DepartmentDto updateDepartment(Long id, DepartmentRequest req) {
         Department d = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
+        String normalizedCode = req.code().trim().toUpperCase();
+        departmentRepository.findByCode(normalizedCode).ifPresent(existing -> {
+            if (!existing.getId().equals(id)) {
+                throw new ConflictException("Department code already exists");
+            }
+        });
         d.setName(req.name().trim());
-        d.setCode(req.code().trim().toUpperCase());
+        d.setCode(normalizedCode);
         d.setDescription(req.description());
         d.setHeadDoctorName(req.headDoctorName());
         d.setLocation(req.location());
@@ -111,7 +118,13 @@ public class HospitalSetupService {
     public HospitalServiceDto updateService(Long id, HospitalServiceRequest req) {
         HospitalService s = hospitalServiceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital service not found"));
-        s.setCode(req.code().trim().toUpperCase());
+        String normalizedCode = req.code().trim().toUpperCase();
+        hospitalServiceRepository.findByCode(normalizedCode).ifPresent(existing -> {
+            if (!existing.getId().equals(id)) {
+                throw new ConflictException("Service code already exists");
+            }
+        });
+        s.setCode(normalizedCode);
         s.setName(req.name().trim());
         s.setCategory(req.category().trim());
         if (req.departmentId() != null) {
@@ -142,6 +155,9 @@ public class HospitalSetupService {
 
     @Transactional
     public HospitalSettings updateSettings(HospitalSettingsRequest req) {
+        if (req.defaultTaxRate().compareTo(BigDecimal.ZERO) < 0 || req.defaultTaxRate().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new BadRequestException("Default tax rate must be between 0 and 100");
+        }
         HospitalSettings s = getSettings();
         s.setHospitalName(req.hospitalName().trim());
         s.setTagline(req.tagline());
@@ -152,7 +168,7 @@ public class HospitalSetupService {
         s.setRegistrationNumber(req.registrationNumber());
         s.setGstNumber(req.gstNumber());
         s.setDefaultTaxRate(req.defaultTaxRate());
-        s.setCurrencySymbol(req.currencySymbol());
+        s.setCurrencySymbol(req.currencySymbol().trim());
         s = settingsRepository.save(s);
         auditService.log("UPDATE_HOSPITAL_SETTINGS", "SETTINGS", s.getId().toString(), "Updated hospital configuration");
         return s;
@@ -165,7 +181,7 @@ public class HospitalSetupService {
     @Transactional
     public StaffDto createStaff(StaffRequest req) {
         Staff st = new Staff();
-        st.setStaffCode(String.format("STF-%d-%04d", LocalDate.now().getYear(), staffRepository.count() + 1));
+        st.setStaffCode(generateStaffCode());
         st.setFullName(req.fullName().trim());
         st.setDesignation(req.designation().trim());
         st.setStaffRole(req.staffRole().trim().toUpperCase());
@@ -234,6 +250,16 @@ public class HospitalSetupService {
         st = staffRepository.save(st);
         auditService.log("UPDATE_STAFF", "STAFF", st.getStaffCode(), "Updated staff member " + st.getFullName());
         return toStaffDto(st);
+    }
+
+    private String generateStaffCode() {
+        int year = LocalDate.now().getYear();
+        long seq = staffRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("STF-%d-%04d", year, seq++);
+        } while (staffRepository.existsByStaffCode(code));
+        return code;
     }
 
     private DepartmentDto toDepartmentDto(Department d) {
