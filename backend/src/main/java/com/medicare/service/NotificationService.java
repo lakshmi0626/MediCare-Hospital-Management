@@ -20,12 +20,14 @@ public class NotificationService {
     }
 
     public void notifyUser(User user, String title, String message, String type, String linkPath) {
-        if (user == null) return;
+        if (user == null || title == null || title.isBlank() || message == null || message.isBlank()) {
+            return;
+        }
         Notification n = new Notification();
         n.setUser(user);
-        n.setTitle(title);
-        n.setMessage(message);
-        n.setType(type != null ? type : "INFO");
+        n.setTitle(truncate(title.trim(), 200));
+        n.setMessage(truncate(message.trim(), 1000));
+        n.setType(type != null && !type.isBlank() ? type.trim().toUpperCase() : "INFO");
         n.setLinkPath(linkPath);
         notificationRepository.save(n);
     }
@@ -48,14 +50,23 @@ public class NotificationService {
         if (!n.getUser().getId().equals(userId)) {
             throw new ForbiddenException("Cannot access another user's notification");
         }
-        n.setReadFlag(true);
-        notificationRepository.save(n);
+        if (!n.isReadFlag()) {
+            n.setReadFlag(true);
+            notificationRepository.save(n);
+        }
     }
 
     @Transactional
     public void markAllAsRead(Long userId) {
-        List<Notification> list = notificationRepository.findTop30ByUserIdOrderByCreatedAtDesc(userId);
-        list.forEach(n -> n.setReadFlag(true));
-        notificationRepository.saveAll(list);
+        List<Notification> unread = notificationRepository.findByUserIdAndReadFlagFalse(userId);
+        if (unread.isEmpty()) {
+            return;
+        }
+        unread.forEach(n -> n.setReadFlag(true));
+        notificationRepository.saveAll(unread);
+    }
+
+    private String truncate(String value, int maxLen) {
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 }
