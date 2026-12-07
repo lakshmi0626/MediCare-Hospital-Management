@@ -14,6 +14,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByPatientIdOrderByIssueDateDescIdDesc(Long patientId);
     List<Invoice> findAllByOrderByIssueDateDescIdDesc();
     List<Invoice> findByStatusOrderByIssueDateDesc(InvoiceStatus status);
+    boolean existsByInvoiceNumber(String invoiceNumber);
 
     @Query("SELECT COALESCE(SUM(i.paidAmount), 0) FROM Invoice i")
     BigDecimal sumTotalPaidRevenue();

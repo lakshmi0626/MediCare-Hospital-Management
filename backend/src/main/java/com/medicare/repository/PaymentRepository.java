@@ -9,4 +9,5 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByInvoiceIdOrderByPaidAtDesc(Long invoiceId);
     List<Payment> findByPatientIdOrderByPaidAtDesc(Long patientId);
     List<Payment> findAllByOrderByPaidAtDesc();
+    boolean existsByPaymentReference(String paymentReference);
 }

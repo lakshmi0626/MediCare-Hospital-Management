@@ -78,7 +78,12 @@ public class BillingService {
                     .stream().map(this::toInvoiceDto).toList();
         }
         if (statusStr != null && !statusStr.isBlank()) {
-            InvoiceStatus st = InvoiceStatus.valueOf(statusStr.trim().toUpperCase());
+            InvoiceStatus st;
+            try {
+                st = InvoiceStatus.valueOf(statusStr.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Invalid invoice status: " + statusStr);
+            }
             return invoiceRepository.findByStatusOrderByIssueDateDesc(st)
                     .stream().map(this::toInvoiceDto).toList();
         }
@@ -111,7 +116,7 @@ public class BillingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
         Invoice inv = new Invoice();
-        inv.setInvoiceNumber(String.format("INV-%d-%04d", LocalDate.now().getYear(), invoiceRepository.count() + 1));
+        inv.setInvoiceNumber(generateInvoiceNumber());
         inv.setPatient(patient);
         if (req.appointmentId() != null) {
             inv.setAppointment(appointmentRepository.findById(req.appointmentId()).orElse(null));
@@ -204,7 +209,7 @@ public class BillingService {
         }
 
         Payment payment = new Payment();
-        payment.setPaymentReference(String.format("PAY-%d-%05d", LocalDate.now().getYear(), paymentRepository.count() + 1));
+        payment.setPaymentReference(generatePaymentReference());
         payment.setInvoice(inv);
         payment.setPatient(inv.getPatient());
         if (principal != null) {
@@ -265,6 +270,26 @@ public class BillingService {
         }
         return paymentRepository.findAllByOrderByPaidAtDesc()
                 .stream().map(this::toPaymentDto).toList();
+    }
+
+    private String generateInvoiceNumber() {
+        int year = LocalDate.now().getYear();
+        long seq = invoiceRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("INV-%d-%04d", year, seq++);
+        } while (invoiceRepository.existsByInvoiceNumber(code));
+        return code;
+    }
+
+    private String generatePaymentReference() {
+        int year = LocalDate.now().getYear();
+        long seq = paymentRepository.count() + 1;
+        String ref;
+        do {
+            ref = String.format("PAY-%d-%05d", year, seq++);
+        } while (paymentRepository.existsByPaymentReference(ref));
+        return ref;
     }
 
     public InvoiceDto toInvoiceDto(Invoice i) {
