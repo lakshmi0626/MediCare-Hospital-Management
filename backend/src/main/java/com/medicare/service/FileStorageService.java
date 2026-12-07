@@ -60,9 +60,18 @@ public class FileStorageService {
             throw new BadRequestException("Invalid content type for medical file upload");
         }
 
+        if (subFolder == null || subFolder.isBlank()) {
+            throw new BadRequestException("Storage folder must be specified");
+        }
+        if (subFolder.contains("..") || subFolder.contains("/") || subFolder.contains("\\")) {
+            throw new BadRequestException("Invalid storage folder path");
+        }
         String safeFolder = subFolder.replaceAll("[^a-zA-Z0-9_-]", "");
+        if (safeFolder.isBlank()) {
+            throw new BadRequestException("Invalid storage folder name");
+        }
         Path targetDir = rootUploadDir.resolve(safeFolder).normalize();
-        if (!targetDir.startsWith(rootUploadDir)) {
+        if (!targetDir.startsWith(rootUploadDir) || targetDir.equals(rootUploadDir)) {
             throw new BadRequestException("Invalid storage path");
         }
 
@@ -82,9 +91,12 @@ public class FileStorageService {
     }
 
     public Resource loadAsResource(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            throw new BadRequestException("File path must not be empty");
+        }
         try {
             Path resolved = rootUploadDir.resolve(relativePath).normalize();
-            if (!resolved.startsWith(rootUploadDir) || !Files.exists(resolved)) {
+            if (!resolved.startsWith(rootUploadDir) || resolved.equals(rootUploadDir) || !Files.exists(resolved) || Files.isDirectory(resolved)) {
                 throw new ResourceNotFoundException("Requested file not found");
             }
             return new UrlResource(resolved.toUri());

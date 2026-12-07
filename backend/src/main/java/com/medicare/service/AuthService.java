@@ -128,7 +128,7 @@ public class AuthService {
             prt.setToken(UUID.randomUUID().toString());
             prt.setExpiresAt(LocalDateTime.now().plusMinutes(30));
             resetTokenRepository.save(prt);
-            log.info("Password reset token generated for user={} token={}", user.getUsername(), prt.getToken());
+            log.info("Password reset token generated for user={}", user.getUsername());
             auditService.logForUser(user.getId(), user.getUsername(), user.getRole().getName().name(),
                     "FORGOT_PASSWORD_REQUEST", "USER", user.getId().toString(), "Generated 30-minute reset token");
         }
@@ -192,6 +192,9 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Current password is incorrect");
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new BadRequestException("New password must be different from current password");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
