@@ -4,6 +4,7 @@ import com.medicare.dto.ClinicalDtos.PatientDto;
 import com.medicare.dto.ClinicalDtos.PatientRequest;
 import com.medicare.dto.OperationsDtos.PatientDocumentDto;
 import com.medicare.entity.*;
+import com.medicare.exception.BadRequestException;
 import com.medicare.exception.ForbiddenException;
 import com.medicare.exception.ResourceNotFoundException;
 import com.medicare.repository.PatientDocumentRepository;
@@ -40,7 +41,10 @@ public class PatientService {
     }
 
     public List<PatientDto> searchPatients(String search, String bloodGroup, String gender) {
-        return patientRepository.searchPatients(search, bloodGroup, gender)
+        String normalizedSearch = search != null ? search.trim() : null;
+        String normalizedBlood = bloodGroup != null && !bloodGroup.isBlank() ? bloodGroup.trim().toUpperCase() : null;
+        String normalizedGender = gender != null && !gender.isBlank() ? gender.trim() : null;
+        return patientRepository.searchPatients(normalizedSearch, normalizedBlood, normalizedGender)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -126,17 +130,26 @@ public class PatientService {
     }
 
     private void applyRequest(Patient p, PatientRequest req) {
+        if (req.dateOfBirth() != null && req.dateOfBirth().isAfter(LocalDate.now())) {
+            throw new BadRequestException("Date of birth cannot be in the future");
+        }
         p.setFullName(req.fullName().trim());
         p.setDateOfBirth(req.dateOfBirth());
         p.setGender(req.gender().trim());
         p.setPhone(req.phone().trim());
         p.setEmail(req.email() != null && !req.email().isBlank() ? req.email().trim().toLowerCase() : null);
-        p.setAddress(req.address());
-        p.setEmergencyContactName(req.emergencyContactName());
-        p.setEmergencyContactPhone(req.emergencyContactPhone());
-        p.setBloodGroup(req.bloodGroup());
-        p.setAllergies(req.allergies());
-        p.setChronicConditions(req.chronicConditions());
+        p.setAddress(trimToNull(req.address()));
+        p.setEmergencyContactName(trimToNull(req.emergencyContactName()));
+        p.setEmergencyContactPhone(trimToNull(req.emergencyContactPhone()));
+        p.setBloodGroup(req.bloodGroup() != null && !req.bloodGroup().isBlank() ? req.bloodGroup().trim().toUpperCase() : null);
+        p.setAllergies(trimToNull(req.allergies()));
+        p.setChronicConditions(trimToNull(req.chronicConditions()));
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private String generatePatientCode() {
