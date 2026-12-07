@@ -112,7 +112,7 @@ public class AppointmentService {
         }
 
         Appointment a = new Appointment();
-        a.setAppointmentCode(String.format("APT-%d-%04d", LocalDate.now().getYear(), appointmentRepository.count() + 1));
+        a.setAppointmentCode(generateAppointmentCode());
         a.setPatient(patient);
         a.setDoctor(doctor);
         a.setDepartment(dept);
@@ -152,6 +152,9 @@ public class AppointmentService {
         }
 
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
+        if (!endTime.isAfter(req.startTime())) {
+            throw new BadRequestException("End time must be after start time");
+        }
         List<Appointment> conflicts = appointmentRepository.findConflictingActiveAppointments(
                 a.getDoctor().getId(), req.appointmentDate(), req.startTime());
         final Long appointmentId = a.getId();
@@ -209,6 +212,9 @@ public class AppointmentService {
     public AppointmentDto sendReminder(Long id) {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+        if (a.getStatus() == AppointmentStatus.CANCELLED || a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.NO_SHOW) {
+            throw new BadRequestException("Cannot send reminder for a closed or cancelled appointment");
+        }
         a.setReminderSent(true);
         a = appointmentRepository.save(a);
         notificationService.notifyUser(a.getPatient().getUser(),
@@ -217,6 +223,16 @@ public class AppointmentService {
                 "REMINDER", "/appointments");
         auditService.log("SEND_APPOINTMENT_REMINDER", "APPOINTMENT", a.getAppointmentCode(), "Dispatched in-portal reminder");
         return toDto(a);
+    }
+
+    private String generateAppointmentCode() {
+        int year = LocalDate.now().getYear();
+        long seq = appointmentRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("APT-%d-%04d", year, seq++);
+        } while (appointmentRepository.existsByAppointmentCode(code));
+        return code;
     }
 
     private void enforceReadAccess(Appointment a, UserPrincipal principal) {
