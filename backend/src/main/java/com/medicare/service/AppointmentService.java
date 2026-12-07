@@ -99,6 +99,9 @@ public class AppointmentService {
                         .orElseThrow(() -> new ResourceNotFoundException("Department not found"))
                 : doctor.getDepartment();
 
+        if (req.appointmentDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Appointment date cannot be in the past");
+        }
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
         if (!endTime.isAfter(req.startTime())) {
             throw new BadRequestException("End time must be after start time");
@@ -150,6 +153,9 @@ public class AppointmentService {
         if (a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED) {
             throw new BadRequestException("Cannot reschedule a completed or cancelled appointment");
         }
+        if (req.appointmentDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Rescheduled appointment date cannot be in the past");
+        }
 
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
         if (!endTime.isAfter(req.startTime())) {
@@ -196,6 +202,11 @@ public class AppointmentService {
             if (next != AppointmentStatus.CANCELLED) {
                 throw new ForbiddenException("Patients may only cancel their own appointments");
             }
+        }
+
+        if ((a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED)
+                && a.getStatus() != next) {
+            throw new BadRequestException("Cannot change status of a " + a.getStatus().name().toLowerCase() + " appointment");
         }
 
         a.setStatus(next);
