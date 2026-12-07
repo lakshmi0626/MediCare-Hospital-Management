@@ -68,7 +68,14 @@ mvn test
 ```bash
 cd frontend
 npm test
+npm run build
 ```
+
+## Documentation
+- [Architecture Overview](docs/architecture.md)
+- [Database Design](docs/database-design.md)
+- [API Documentation](docs/api-documentation.md)
+- [Security & Operations Checklist](docs/security-and-operations.md)
 
 ## External Integration Notes
 - **Online Payment Gateway**: Set `PAYMENT_GATEWAY_ENABLED=true`, `PAYMENT_GATEWAY_PROVIDER`, `PAYMENT_GATEWAY_KEY`, and `PAYMENT_GATEWAY_SECRET` to integrate a live gateway. Until configured, `ONLINE` checkouts are explicitly blocked while `CASH`, `CARD`, and `UPI` desk payments operate normally.
