@@ -78,7 +78,12 @@ public class BillingService {
                     .stream().map(this::toInvoiceDto).toList();
         }
         if (statusStr != null && !statusStr.isBlank()) {
-            InvoiceStatus st = InvoiceStatus.valueOf(statusStr.trim().toUpperCase());
+            InvoiceStatus st;
+            try {
+                st = InvoiceStatus.valueOf(statusStr.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Invalid invoice status: " + statusStr);
+            }
             return invoiceRepository.findByStatusOrderByIssueDateDesc(st)
                     .stream().map(this::toInvoiceDto).toList();
         }
@@ -111,7 +116,7 @@ public class BillingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
         Invoice inv = new Invoice();
-        inv.setInvoiceNumber(String.format("INV-%d-%04d", LocalDate.now().getYear(), invoiceRepository.count() + 1));
+        inv.setInvoiceNumber(generateInvoiceNumber());
         inv.setPatient(patient);
         if (req.appointmentId() != null) {
             inv.setAppointment(appointmentRepository.findById(req.appointmentId()).orElse(null));
@@ -199,12 +204,15 @@ public class BillingService {
         }
 
         BigDecimal amount = req.amount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Payment amount must be greater than zero");
+        }
         if (amount.compareTo(inv.getOutstandingBalance()) > 0) {
             throw new BadRequestException("Payment amount (" + amount + ") exceeds outstanding balance (" + inv.getOutstandingBalance() + ")");
         }
 
         Payment payment = new Payment();
-        payment.setPaymentReference(String.format("PAY-%d-%05d", LocalDate.now().getYear(), paymentRepository.count() + 1));
+        payment.setPaymentReference(generatePaymentReference());
         payment.setInvoice(inv);
         payment.setPatient(inv.getPatient());
         if (principal != null) {
@@ -238,12 +246,22 @@ public class BillingService {
     public InvoiceDto refundInvoice(Long invoiceId) {
         Invoice inv = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+        if (inv.getStatus() == InvoiceStatus.REFUNDED) {
+            throw new BadRequestException("Invoice has already been refunded");
+        }
+        if (inv.getPaidAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Cannot refund an invoice with no recorded payments");
+        }
         inv.setStatus(InvoiceStatus.REFUNDED);
         inv.setOutstandingBalance(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         List<Payment> payments = paymentRepository.findByInvoiceIdOrderByPaidAtDesc(invoiceId);
         payments.forEach(p -> p.setStatus(PaymentStatus.REFUNDED));
         paymentRepository.saveAll(payments);
         inv = invoiceRepository.save(inv);
+        notificationService.notifyUser(inv.getPatient().getUser(),
+                "Invoice Refunded",
+                "Invoice " + inv.getInvoiceNumber() + " has been marked as refunded.",
+                "BILLING", "/billing");
         auditService.log("REFUND_INVOICE", "INVOICE", inv.getInvoiceNumber(), "Marked invoice refunded");
         return toInvoiceDto(inv);
     }
@@ -265,6 +283,26 @@ public class BillingService {
         }
         return paymentRepository.findAllByOrderByPaidAtDesc()
                 .stream().map(this::toPaymentDto).toList();
+    }
+
+    private String generateInvoiceNumber() {
+        int year = LocalDate.now().getYear();
+        long seq = invoiceRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("INV-%d-%04d", year, seq++);
+        } while (invoiceRepository.existsByInvoiceNumber(code));
+        return code;
+    }
+
+    private String generatePaymentReference() {
+        int year = LocalDate.now().getYear();
+        long seq = paymentRepository.count() + 1;
+        String ref;
+        do {
+            ref = String.format("PAY-%d-%05d", year, seq++);
+        } while (paymentRepository.existsByPaymentReference(ref));
+        return ref;
     }
 
     public InvoiceDto toInvoiceDto(Invoice i) {

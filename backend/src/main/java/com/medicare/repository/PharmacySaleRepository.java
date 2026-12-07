@@ -13,4 +13,6 @@ public interface PharmacySaleRepository extends JpaRepository<PharmacySale, Long
 
     @Query("SELECT s FROM PharmacySale s WHERE s.saleDate BETWEEN :start AND :end ORDER BY s.saleDate DESC")
     List<PharmacySale> findBySaleDateBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    boolean existsBySaleCode(String saleCode);
 }
