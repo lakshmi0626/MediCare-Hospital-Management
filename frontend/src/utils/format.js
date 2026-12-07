@@ -1,5 +1,6 @@
 export function formatCurrency(amount, currency = 'INR') {
-  const num = Number(amount || 0);
+  const parsed = Number(amount ?? 0);
+  const num = Number.isFinite(parsed) ? parsed : 0;
   if (currency === 'INR') {
     return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
@@ -30,8 +31,20 @@ export const ROLE_LABELS = {
   PATIENT: 'Patient',
 };
 
+export function formatRoleLabel(role) {
+  if (!role) return 'Unknown';
+  const normalized = String(role).trim().toUpperCase();
+  return ROLE_LABELS[normalized] || normalized.replace(/_/g, ' ');
+}
+
 export function extractErrorMessage(err, fallback = 'Operation failed') {
   const data = err?.response?.data;
+  if (typeof data === 'string' && data.trim()) {
+    return data.trim();
+  }
+  if (Array.isArray(data?.errors) && data.errors.length > 0) {
+    return data.errors.join(' | ');
+  }
   if (data?.errors && typeof data.errors === 'object') {
     return Object.entries(data.errors)
       .map(([k, v]) => `${k}: ${v}`)

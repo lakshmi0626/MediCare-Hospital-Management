@@ -4,6 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -31,14 +32,24 @@ api.interceptors.response.use(
   }
 );
 
+export function sanitizeDownloadFilename(disposition, fallbackFilename) {
+  let filename = fallbackFilename;
+  if (disposition && disposition.includes('filename=')) {
+    const match = disposition.match(/filename="?([^";\r\n]+)"?/i);
+    if (match?.[1]) {
+      const cleaned = match[1].split(/[\\/]/).pop()?.trim();
+      if (cleaned && cleaned !== '.' && cleaned !== '..') {
+        filename = cleaned;
+      }
+    }
+  }
+  return filename;
+}
+
 export async function downloadProtectedFile(url, fallbackFilename) {
   const response = await api.get(url, { responseType: 'blob' });
   const disposition = response.headers['content-disposition'];
-  let filename = fallbackFilename;
-  if (disposition && disposition.includes('filename=')) {
-    const match = disposition.match(/filename="?([^"]+)"?/);
-    if (match?.[1]) filename = match[1];
-  }
+  const filename = sanitizeDownloadFilename(disposition, fallbackFilename);
   const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
   const link = document.createElement('a');
   link.href = blobUrl;
