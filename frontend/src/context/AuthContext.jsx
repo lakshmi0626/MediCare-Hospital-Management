@@ -9,6 +9,7 @@ export function AuthProvider({ children }) {
       const saved = localStorage.getItem('medicare_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
+      localStorage.removeItem('medicare_user');
       return null;
     }
   });
@@ -75,6 +76,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        isAuthenticated: Boolean(user),
         loading,
         darkMode,
         toggleDarkMode: () => setDarkMode((d) => !d),
@@ -90,5 +92,9 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
 }
