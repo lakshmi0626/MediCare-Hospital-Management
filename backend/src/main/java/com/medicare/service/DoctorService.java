@@ -69,11 +69,12 @@ public class DoctorService {
 
     @Transactional
     public DoctorDto createDoctor(DoctorRequest req) {
+        validateDoctorMetrics(req);
         Department dept = departmentRepository.findById(req.departmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
 
         Doctor doc = new Doctor();
-        doc.setDoctorCode(String.format("DOC-%d-%04d", LocalDate.now().getYear(), doctorRepository.count() + 1));
+        doc.setDoctorCode(generateDoctorCode());
         doc.setDepartment(dept);
         doc.setFullName(req.fullName().trim());
         doc.setSpecialization(req.specialization().trim());
@@ -128,6 +129,7 @@ public class DoctorService {
 
     @Transactional
     public DoctorDto updateDoctor(Long id, DoctorRequest req) {
+        validateDoctorMetrics(req);
         Doctor doc = doctorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
         Department dept = departmentRepository.findById(req.departmentId())
@@ -169,11 +171,12 @@ public class DoctorService {
                 .findFirst()
                 .orElseGet(DoctorAvailability::new);
 
+        int duration = req.slotDurationMinutes() > 0 ? Math.min(120, Math.max(10, req.slotDurationMinutes())) : 30;
         av.setDoctor(doctor);
         av.setDayOfWeek(req.dayOfWeek());
         av.setStartTime(req.startTime());
         av.setEndTime(req.endTime());
-        av.setSlotDurationMinutes(req.slotDurationMinutes() > 0 ? req.slotDurationMinutes() : 30);
+        av.setSlotDurationMinutes(duration);
         av.setActive(req.active() == null || req.active());
         av = availabilityRepository.save(av);
 
@@ -184,10 +187,16 @@ public class DoctorService {
 
     @Transactional
     public void deleteAvailability(Long availabilityId) {
+        if (!availabilityRepository.existsById(availabilityId)) {
+            throw new ResourceNotFoundException("Availability schedule not found");
+        }
         availabilityRepository.deleteById(availabilityId);
     }
 
     public List<TimeSlotDto> getAvailableSlots(Long doctorId, LocalDate date) {
+        if (date == null) {
+            throw new BadRequestException("Date is required");
+        }
         Doctor doctor = doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
         if (!doctor.isAvailable()) {
@@ -220,6 +229,25 @@ public class DoctorService {
             }
         }
         return slots;
+    }
+
+    private void validateDoctorMetrics(DoctorRequest req) {
+        if (req.experienceYears() < 0) {
+            throw new BadRequestException("Experience years cannot be negative");
+        }
+        if (req.consultationFee() == null || req.consultationFee().signum() < 0) {
+            throw new BadRequestException("Consultation fee cannot be negative");
+        }
+    }
+
+    private String generateDoctorCode() {
+        int year = LocalDate.now().getYear();
+        long seq = doctorRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("DOC-%d-%04d", year, seq++);
+        } while (doctorRepository.existsByDoctorCode(code));
+        return code;
     }
 
     public DoctorDto toDto(Doctor d) {
