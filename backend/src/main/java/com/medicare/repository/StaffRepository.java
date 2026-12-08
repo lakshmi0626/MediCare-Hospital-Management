@@ -10,4 +10,5 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
     Optional<Staff> findByUserId(Long userId);
     List<Staff> findByStaffRoleIgnoreCase(String staffRole);
     long countByActiveTrue();
+    boolean existsByStaffCode(String staffCode);
 }
