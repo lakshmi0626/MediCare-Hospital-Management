@@ -4,6 +4,7 @@ import com.medicare.dto.AuthDtos.*;
 import com.medicare.dto.OperationsDtos.*;
 import com.medicare.entity.AuditLog;
 import com.medicare.entity.HospitalSettings;
+import com.medicare.exception.BadRequestException;
 import com.medicare.repository.AuditLogRepository;
 import com.medicare.service.AuthService;
 import com.medicare.service.HospitalSetupService;
@@ -45,14 +46,20 @@ public class AdminController {
     @PatchMapping("/admin/users/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserSummaryDto> toggleStatus(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
-        boolean active = Boolean.TRUE.equals(body.get("active"));
-        return ResponseEntity.ok(authService.toggleUserStatus(id, active));
+        if (body == null || body.get("active") == null) {
+            throw new BadRequestException("Field 'active' is required");
+        }
+        return ResponseEntity.ok(authService.toggleUserStatus(id, body.get("active")));
     }
 
     @PatchMapping("/admin/users/{id}/role")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserSummaryDto> updateRole(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(authService.updateUserRole(id, body.get("role")));
+        String role = body != null ? body.get("role") : null;
+        if (role == null || role.isBlank()) {
+            throw new BadRequestException("Field 'role' is required");
+        }
+        return ResponseEntity.ok(authService.updateUserRole(id, role));
     }
 
     @GetMapping("/admin/audit-logs")
