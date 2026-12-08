@@ -1,0 +1,70 @@
+package com.medicare;
+
+import com.medicare.dto.ClinicalDtos.AdmissionDto;
+import com.medicare.dto.ClinicalDtos.AdmissionRequest;
+import com.medicare.dto.ClinicalDtos.PrescriptionItemRequest;
+import com.medicare.dto.ClinicalDtos.PrescriptionRequest;
+import com.medicare.exception.BadRequestException;
+import com.medicare.exception.ConflictException;
+import com.medicare.service.ClinicalService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class ClinicalServiceUnitTest {
+
+    @Autowired
+    private ClinicalService clinicalService;
+
+    @Test
+    void preventsDoubleBedOccupancyAndDischargedReopening() {
+        AdmissionDto first = clinicalService.createAdmission(new AdmissionRequest(
+                1L, 1L, 1L, null, "ICU-East", "B-99", "Observation", "Monitor vitals"));
+        assertThat(first.admissionCode()).startsWith("ADM-");
+
+        // Same ward + bed while ADMITTED -> ConflictException
+        assertThatThrownBy(() -> clinicalService.createAdmission(new AdmissionRequest(
+                2L, 1L, 1L, null, "icu-east", "b-99", "Observation", null)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("occupied");
+
+        // Invalid status -> BadRequestException
+        assertThatThrownBy(() -> clinicalService.updateCareNotes(first.id(), null, "UNKNOWN_STATE"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invalid admission status");
+
+        // Discharge and verify reopening fails, while reusing the freed bed succeeds
+        AdmissionDto discharged = clinicalService.updateCareNotes(first.id(), "Discharged stable", "DISCHARGED");
+        assertThat(discharged.status()).isEqualTo("DISCHARGED");
+        assertThat(discharged.dischargeDate()).isNotNull();
+
+        assertThatThrownBy(() -> clinicalService.updateCareNotes(first.id(), null, "ADMITTED"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("reopen");
+
+        AdmissionDto reused = clinicalService.createAdmission(new AdmissionRequest(
+                2L, 1L, 1L, null, "ICU-East", "B-99", "Post-op", null));
+        assertThat(reused.status()).isEqualTo("ADMITTED");
+    }
+
+    @Test
+    void rejectsBlankMedicineNameWhenNoMedicineIdProvided() {
+        PrescriptionRequest invalidRx = new PrescriptionRequest(
+                1L, 1L, null, null, "Notes",
+                List.of(new PrescriptionItemRequest(null, "   ", "500mg", "BID", "5 days", 10, null)));
+
+        assertThatThrownBy(() -> clinicalService.createPrescription(invalidRx, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Medicine ID or medicine name");
+    }
+}

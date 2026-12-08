@@ -3,6 +3,7 @@ package com.medicare.service;
 import com.medicare.dto.ClinicalDtos.*;
 import com.medicare.entity.*;
 import com.medicare.exception.BadRequestException;
+import com.medicare.exception.ConflictException;
 import com.medicare.exception.ForbiddenException;
 import com.medicare.exception.ResourceNotFoundException;
 import com.medicare.repository.*;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ClinicalService {
@@ -87,7 +89,7 @@ public class ClinicalService {
         Doctor doctor = resolveDoctor(req.doctorId(), principal);
 
         MedicalRecord mr = new MedicalRecord();
-        mr.setRecordCode(String.format("MR-%d-%04d", LocalDate.now().getYear(), medicalRecordRepository.count() + 1));
+        mr.setRecordCode(generateRecordCode());
         mr.setPatient(patient);
         mr.setDoctor(doctor);
         if (req.appointmentId() != null) {
@@ -182,7 +184,7 @@ public class ClinicalService {
         Doctor doctor = resolveDoctor(req.doctorId(), principal);
 
         Prescription rx = new Prescription();
-        rx.setPrescriptionCode(String.format("RX-%d-%04d", LocalDate.now().getYear(), prescriptionRepository.count() + 1));
+        rx.setPrescriptionCode(generatePrescriptionCode());
         rx.setPatient(patient);
         rx.setDoctor(doctor);
         rx.setPrescriptionDate(LocalDate.now());
@@ -203,6 +205,9 @@ public class ClinicalService {
                 item.setMedicine(med);
                 item.setMedicineName(med.getName());
             } else {
+                if (itemReq.medicineName() == null || itemReq.medicineName().isBlank()) {
+                    throw new BadRequestException("Medicine ID or medicine name is required");
+                }
                 item.setMedicineName(itemReq.medicineName().trim());
             }
             item.setDosage(itemReq.dosage().trim());
@@ -234,8 +239,13 @@ public class ClinicalService {
     public AdmissionDto createAdmission(AdmissionRequest req) {
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
+        String ward = req.wardName().trim();
+        String bed = req.bedNumber().trim();
+        if (admissionRepository.existsByWardNameIgnoreCaseAndBedNumberIgnoreCaseAndStatus(ward, bed, "ADMITTED")) {
+            throw new ConflictException("Bed " + bed + " in ward " + ward + " is currently occupied");
+        }
         Admission adm = new Admission();
-        adm.setAdmissionCode(String.format("ADM-%d-%04d", LocalDate.now().getYear(), admissionRepository.count() + 1));
+        adm.setAdmissionCode(generateAdmissionCode());
         adm.setPatient(patient);
         if (req.doctorId() != null) {
             adm.setDoctor(doctorRepository.findById(req.doctorId()).orElse(null));
@@ -246,8 +256,8 @@ public class ClinicalService {
         if (req.assignedNurseUserId() != null) {
             adm.setAssignedNurse(userRepository.findById(req.assignedNurseUserId()).orElse(null));
         }
-        adm.setWardName(req.wardName().trim());
-        adm.setBedNumber(req.bedNumber().trim());
+        adm.setWardName(ward);
+        adm.setBedNumber(bed);
         adm.setReason(req.reason());
         adm.setCareNotes(req.careNotes());
         adm.setStatus("ADMITTED");
@@ -258,20 +268,59 @@ public class ClinicalService {
         return toAdmissionDto(adm);
     }
 
+    private static final Set<String> VALID_ADMISSION_STATUSES = Set.of("ADMITTED", "DISCHARGED", "TRANSFERRED");
+
     @Transactional
     public AdmissionDto updateCareNotes(Long admissionId, String careNotes, String status) {
         Admission adm = admissionRepository.findById(admissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission not found"));
         if (careNotes != null) adm.setCareNotes(careNotes);
         if (status != null && !status.isBlank()) {
-            adm.setStatus(status.trim().toUpperCase());
-            if ("DISCHARGED".equalsIgnoreCase(status)) {
+            String normalizedStatus = status.trim().toUpperCase();
+            if (!VALID_ADMISSION_STATUSES.contains(normalizedStatus)) {
+                throw new BadRequestException("Invalid admission status: " + status);
+            }
+            if ("DISCHARGED".equalsIgnoreCase(adm.getStatus()) && !"DISCHARGED".equals(normalizedStatus)) {
+                throw new BadRequestException("Cannot reopen an already discharged admission");
+            }
+            adm.setStatus(normalizedStatus);
+            if ("DISCHARGED".equals(normalizedStatus) && adm.getDischargeDate() == null) {
                 adm.setDischargeDate(LocalDateTime.now());
             }
         }
         adm = admissionRepository.save(adm);
         auditService.log("UPDATE_ADMISSION", "ADMISSION", adm.getAdmissionCode(), "Updated nurse care notes / status " + adm.getStatus());
         return toAdmissionDto(adm);
+    }
+
+    private String generateRecordCode() {
+        int year = LocalDate.now().getYear();
+        long seq = medicalRecordRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("MR-%d-%04d", year, seq++);
+        } while (medicalRecordRepository.existsByRecordCode(code));
+        return code;
+    }
+
+    private String generatePrescriptionCode() {
+        int year = LocalDate.now().getYear();
+        long seq = prescriptionRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("RX-%d-%04d", year, seq++);
+        } while (prescriptionRepository.existsByPrescriptionCode(code));
+        return code;
+    }
+
+    private String generateAdmissionCode() {
+        int year = LocalDate.now().getYear();
+        long seq = admissionRepository.count() + 1;
+        String code;
+        do {
+            code = String.format("ADM-%d-%04d", year, seq++);
+        } while (admissionRepository.existsByAdmissionCode(code));
+        return code;
     }
 
     private Doctor resolveDoctor(Long doctorId, UserPrincipal principal) {

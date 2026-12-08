@@ -10,4 +10,5 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
     List<Prescription> findByDoctorIdOrderByPrescriptionDateDescIdDesc(Long doctorId);
     List<Prescription> findByDispensedFalseOrderByPrescriptionDateDesc();
     List<Prescription> findAllByOrderByCreatedAtDesc();
+    boolean existsByPrescriptionCode(String prescriptionCode);
 }

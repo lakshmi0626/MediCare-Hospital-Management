@@ -9,4 +9,5 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
     List<MedicalRecord> findByPatientIdOrderByVisitDateDesc(Long patientId);
     List<MedicalRecord> findByDoctorIdOrderByVisitDateDesc(Long doctorId);
     List<MedicalRecord> findByAppointmentId(Long appointmentId);
+    boolean existsByRecordCode(String recordCode);
 }
