@@ -3,7 +3,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api, { downloadProtectedFile } from '../services/api';
 import StatCard from '../components/StatCard';
-import { formatCurrency } from '../utils/format';
+import { extractErrorMessage, formatCurrency } from '../utils/format';
 
 export default function ReportsPage() {
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -14,13 +14,37 @@ export default function ReportsPage() {
   const [exportType, setExportType] = useState('departments');
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadReport = () => {
+    if (startDate && endDate && startDate > endDate) {
+      setError('Start date cannot be after end date.');
+      setLoading(false);
+      return;
+    }
+    setError('');
     setLoading(true);
     api
       .get('/reports/analytics', { params: { startDate, endDate } })
       .then((res) => setReport(res.data))
+      .catch((err) => setError(extractErrorMessage(err, 'Failed to load analytics report')))
       .finally(() => setLoading(false));
+  };
+
+  const handleExport = async (format) => {
+    if (startDate && endDate && startDate > endDate) {
+      setError('Start date cannot be after end date.');
+      return;
+    }
+    setError('');
+    try {
+      await downloadProtectedFile(
+        `/reports/export/${format}?type=${exportType}&startDate=${startDate}&endDate=${endDate}`,
+        `medicare-${exportType}.${format}`
+      );
+    } catch (err) {
+      setError(extractErrorMessage(err, `Failed to export ${format.toUpperCase()} report`));
+    }
   };
 
   useEffect(() => {
@@ -33,6 +57,15 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" onClick={loadReport} className="text-xs font-semibold underline cursor-pointer">
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Reports & Analytics</h1>
@@ -40,11 +73,11 @@ export default function ReportsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input type="date" className="input-field w-40" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <input type="date" className="input-field w-40" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <input type="date" aria-label="Start date" className="input-field w-40" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <input type="date" aria-label="End date" className="input-field w-40" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           <button type="button" onClick={loadReport} className="btn-secondary">Apply Dates</button>
 
-          <select className="input-field w-44" value={exportType} onChange={(e) => setExportType(e.target.value)}>
+          <select aria-label="Report export type" className="input-field w-44" value={exportType} onChange={(e) => setExportType(e.target.value)}>
             <option value="departments">Department Performance</option>
             <option value="doctors">Doctor Statistics</option>
             <option value="stock">Medicine Stock</option>
@@ -53,14 +86,14 @@ export default function ReportsPage() {
 
           <button
             type="button"
-            onClick={() => downloadProtectedFile(`/reports/export/csv?type=${exportType}&startDate=${startDate}&endDate=${endDate}`, `medicare-${exportType}.csv`)}
+            onClick={() => handleExport('csv')}
             className="btn-outline"
           >
             <FileSpreadsheet className="w-4 h-4" /> CSV
           </button>
           <button
             type="button"
-            onClick={() => downloadProtectedFile(`/reports/export/pdf?type=${exportType}&startDate=${startDate}&endDate=${endDate}`, `medicare-${exportType}.pdf`)}
+            onClick={() => handleExport('pdf')}
             className="btn-primary"
           >
             <Download className="w-4 h-4" /> PDF
