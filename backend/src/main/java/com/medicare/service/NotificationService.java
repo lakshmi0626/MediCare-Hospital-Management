@@ -25,7 +25,7 @@ public class NotificationService {
         }
         Notification n = new Notification();
         n.setUser(user);
-        n.setTitle(truncate(title.trim(), 200));
+        n.setTitle(truncate(title.trim(), 180));
         n.setMessage(truncate(message.trim(), 1000));
         n.setType(type != null && !type.isBlank() ? type.trim().toUpperCase() : "INFO");
         n.setLinkPath(linkPath);
