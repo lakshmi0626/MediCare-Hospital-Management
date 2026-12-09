@@ -51,8 +51,12 @@ public class AppointmentService {
                 Patient p = patientRepository.findByUserId(principal.getId())
                         .orElseThrow(() -> new ResourceNotFoundException("Patient profile not found"));
                 scopedPatientId = p.getId();
-            } else if (principal.getRoleName() == RoleName.DOCTOR && doctorId == null) {
-                scopedDoctorId = doctorRepository.findByUserId(principal.getId()).map(Doctor::getId).orElse(null);
+            } else if (principal.getRoleName() == RoleName.DOCTOR) {
+                // Never trust a doctor-supplied doctorId filter: always scope results to
+                // the authenticated doctor's own profile.
+                scopedDoctorId = doctorRepository.findByUserId(principal.getId())
+                        .map(Doctor::getId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
             }
         }
 

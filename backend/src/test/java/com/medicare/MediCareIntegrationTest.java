@@ -252,4 +252,28 @@ class MediCareIntegrationTest {
                 .andReturn();
         assertThat(new String(labPdf.getResponse().getContentAsByteArray(), 0, 5)).isEqualTo("%PDF-");
     }
+    @Test
+    void doctorCannotOverrideAppointmentListScopeWithAnotherDoctorId() throws Exception {
+        String doctorToken = loginAndGetToken("dr.sharma", "Doctor@123");
+
+        // Dr. Sharma owns seeded appointments; requesting Dr. Nair's ID must not
+        // expose another doctor's schedule or change the authenticated scope.
+        MvcResult ownAppointments = mockMvc.perform(get("/api/appointments")
+                        .header("Authorization", "Bearer " + doctorToken))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        MvcResult requestedOtherDoctor = mockMvc.perform(get("/api/appointments")
+                        .param("doctorId", "2")
+                        .header("Authorization", "Bearer " + doctorToken))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode own = objectMapper.readTree(ownAppointments.getResponse().getContentAsString());
+        JsonNode requested = objectMapper.readTree(requestedOtherDoctor.getResponse().getContentAsString());
+        assertThat(requested).isEqualTo(own);
+        assertThat(requested.isArray()).isTrue();
+        assertThat(requested.size()).isGreaterThan(0);
+    }
+
 }
