@@ -33,17 +33,32 @@ api.interceptors.response.use(
 );
 
 export function sanitizeDownloadFilename(disposition, fallbackFilename) {
-  let filename = fallbackFilename;
-  if (disposition && disposition.includes('filename=')) {
-    const match = disposition.match(/filename="?([^";\r\n]+)"?/i);
-    if (match?.[1]) {
-      const cleaned = match[1].split(/[\\/]/).pop()?.trim();
-      if (cleaned && cleaned !== '.' && cleaned !== '..') {
-        filename = cleaned;
-      }
+  if (!disposition) return fallbackFilename;
+
+  const extendedMatch = disposition.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+  const regularMatch = disposition.match(/filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;\s]+)/i);
+  let candidate = extendedMatch?.[1]?.trim();
+
+  if (candidate) {
+    candidate = candidate.replace(/^["']|["']$/g, '');
+    try {
+      candidate = decodeURIComponent(candidate);
+    } catch {
+      candidate = null;
     }
   }
-  return filename;
+
+  candidate ||= regularMatch?.[1] ?? regularMatch?.[2];
+  if (!candidate) return fallbackFilename;
+
+  const cleaned = candidate
+    .replace(/[\\/]/g, '/')
+    .split('/')
+    .pop()
+    ?.replace(/[\\u0000-\\u001F\\u007F]/g, '')
+    .trim();
+
+  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : fallbackFilename;
 }
 
 export async function downloadProtectedFile(url, fallbackFilename) {
