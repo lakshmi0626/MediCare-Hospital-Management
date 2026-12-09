@@ -42,4 +42,18 @@ class NotificationServiceUnitTest {
         notificationService.markAllAsRead(admin.getId());
         assertThat(notificationService.getUnreadCount(admin.getId())).isZero();
     }
+    @Test
+    void normalizesNotificationTextAndDefaultsBlankTypes() {
+        User admin = userRepository.findByUsername("admin").orElseThrow();
+        String longTitle = "T".repeat(250);
+        String longMessage = "M".repeat(1200);
+
+        notificationService.notifyUser(admin, longTitle, longMessage, "  ", null);
+
+        var latest = notificationService.getUserNotifications(admin.getId()).get(0);
+        assertThat(latest.title()).hasSize(200).isEqualTo("T".repeat(200));
+        assertThat(latest.message()).hasSize(1000).isEqualTo("M".repeat(1000));
+        assertThat(latest.type()).isEqualTo("INFO");
+    }
+
 }
