@@ -1,0 +1,4 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import Modal from '../components/Modal';
+describe('Modal backdrop dismissal', () => { it('closes on backdrop click but not content click', () => { const onClose=vi.fn(); const {rerender}=render(<Modal open onClose={onClose} title="Details">Content</Modal>); fireEvent.click(screen.getByRole('dialog').parentElement); expect(onClose).toHaveBeenCalledTimes(1); onClose.mockClear(); rerender(<Modal open onClose={onClose} title="Details"><p>Inside</p></Modal>); fireEvent.click(screen.getByText('Inside')); expect(onClose).not.toHaveBeenCalled(); }); });
