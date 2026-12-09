@@ -25,7 +25,8 @@ describe('Frontend Resilience, Modal Accessibility & Utilities', () => {
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(screen.getByText('Simulated crash')).toBeInTheDocument();
+    expect(screen.getByText('An unexpected error occurred while displaying this page. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Simulated crash')).not.toBeInTheDocument();
 
     rerender(
       <ErrorBoundary onReset={onReset}>
