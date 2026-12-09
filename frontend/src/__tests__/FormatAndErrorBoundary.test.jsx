@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ErrorBoundary from '../components/ErrorBoundary';
 import Modal from '../components/Modal';
-import { extractErrorMessage, formatCurrency, formatRoleLabel } from '../utils/format';
+import { extractErrorMessage, formatCurrency, formatDate, formatDateTime, formatRoleLabel } from '../utils/format';
 import { sanitizeDownloadFilename } from '../services/api';
 
 function BrokenComponent({ shouldThrow }) {
@@ -69,4 +69,13 @@ describe('Frontend Resilience, Modal Accessibility & Utilities', () => {
     expect(sanitizeDownloadFilename('attachment; filename="../../evil/report.pdf"', 'fallback.pdf')).toBe('report.pdf');
     expect(sanitizeDownloadFilename('', 'fallback.pdf')).toBe('fallback.pdf');
   });
+  it('formats valid dates and safely handles missing or invalid date values', () => {
+    expect(formatDate(null)).toBe('—');
+    expect(formatDate('not-a-date')).toBe('not-a-date');
+    expect(formatDateTime('')).toBe('—');
+    expect(formatDateTime('not-a-date')).toBe('not-a-date');
+    expect(formatDate('2026-12-09')).toMatch(/09/);
+    expect(formatDateTime('2026-12-09T10:30:00')).toMatch(/09/);
+  });
+
 });
