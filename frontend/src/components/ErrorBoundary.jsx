@@ -9,7 +9,7 @@ export default class ErrorBoundary extends Component {
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
-      errorMessage: error?.message || 'An unexpected rendering error occurred.',
+      errorMessage: 'An unexpected error occurred while displaying this page. Please try again.',
     };
   }
 
