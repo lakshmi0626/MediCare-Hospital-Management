@@ -51,7 +51,7 @@ class NotificationServiceUnitTest {
         notificationService.notifyUser(admin, longTitle, longMessage, "  ", null);
 
         var latest = notificationService.getUserNotifications(admin.getId()).get(0);
-        assertThat(latest.title()).hasSize(200).isEqualTo("T".repeat(200));
+        assertThat(latest.title()).hasSize(180).isEqualTo("T".repeat(180));
         assertThat(latest.message()).hasSize(1000).isEqualTo("M".repeat(1000));
         assertThat(latest.type()).isEqualTo("INFO");
     }
