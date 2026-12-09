@@ -55,7 +55,7 @@ export function sanitizeDownloadFilename(disposition, fallbackFilename) {
     .replace(/[\\/]/g, '/')
     .split('/')
     .pop()
-    ?.replace(/[\\u0000-\\u001F\\u007F]/g, '')
+    ?.replace(/[\x00-\x1F\x7F]/g, '')
     .trim();
 
   return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : fallbackFilename;
