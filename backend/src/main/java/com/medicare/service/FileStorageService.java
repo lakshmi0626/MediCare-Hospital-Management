@@ -21,8 +21,12 @@ import java.util.UUID;
 public class FileStorageService {
     private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "png", "jpg", "jpeg", "webp");
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "application/pdf", "image/png", "image/jpeg", "image/webp"
+    private static final java.util.Map<String, String> CONTENT_TYPE_BY_EXTENSION = java.util.Map.of(
+            "pdf", "application/pdf",
+            "png", "image/png",
+            "jpg", "image/jpeg",
+            "jpeg", "image/jpeg",
+            "webp", "image/webp"
     );
 
     private final Path rootUploadDir;
@@ -55,9 +59,12 @@ public class FileStorageService {
             throw new BadRequestException("Unsupported file type. Allowed: PDF, PNG, JPG, JPEG, WEBP");
         }
 
-        String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType().toLowerCase();
-        if (!ALLOWED_CONTENT_TYPES.contains(contentType)) {
-            throw new BadRequestException("Invalid content type for medical file upload");
+        String contentType = file.getContentType() == null
+                ? "application/octet-stream"
+                : file.getContentType().toLowerCase().trim();
+        String expectedContentType = CONTENT_TYPE_BY_EXTENSION.get(ext);
+        if (!expectedContentType.equals(contentType)) {
+            throw new BadRequestException("File extension does not match its content type");
         }
 
         if (subFolder == null || subFolder.isBlank()) {
