@@ -49,6 +49,25 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsMissingDoctorPayloadAndFieldsBeyondDatabaseColumnLengths() {
+        assertThatThrownBy(() -> doctorService.createDoctor(null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("payload is required");
+
+        DoctorRequest longName = new DoctorRequest(
+                "D".repeat(151), 1L, "Cardiology", "MD", 5, "9876543210", "long.name@medicare.example",
+                new BigDecimal("500.00"), null, null, true, null, null);
+        DoctorRequest longSpecialization = new DoctorRequest(
+                "Dr. Length", 1L, "S".repeat(121), "MD", 5, "9876543210", "long.spec@medicare.example",
+                new BigDecimal("500.00"), null, null, true, null, null);
+
+        assertThatThrownBy(() -> doctorService.createDoctor(longName))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("150 characters");
+        assertThatThrownBy(() -> doctorService.createDoctor(longSpecialization))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("120 characters");
+    }
+
+    @Test
     void rejectsNegativeDoctorFeeOrExperienceAndMissingAvailability() {
         DoctorRequest negativeFee = new DoctorRequest(
                 "Dr. Neg", 1L, "Cardiology", "MD", 5, "9876543210", "neg@medicare.example",
