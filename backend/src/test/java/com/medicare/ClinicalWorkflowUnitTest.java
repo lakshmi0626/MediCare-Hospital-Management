@@ -114,6 +114,18 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void appointmentOperationsRejectNullAndNonPositiveIds() {
+        assertThatThrownBy(() -> appointmentService.getAppointment(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(0L, null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> appointmentService.updateStatus(-1L, "CANCELLED", null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> appointmentService.sendReminder(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+    }
+
+    @Test
     void appointmentStatusUpdateRejectsMissingStatusInsteadOfFailingWithNullPointer() {
         assertThatThrownBy(() -> appointmentService.updateStatus(1L, null, null))
                 .isInstanceOf(BadRequestException.class)
