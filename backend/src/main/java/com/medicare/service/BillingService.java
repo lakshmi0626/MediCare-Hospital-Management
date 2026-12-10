@@ -109,6 +109,9 @@ public class BillingService {
 
     @Transactional
     public InvoiceDto createInvoice(InvoiceRequest req, UserPrincipal principal) {
+        if (req == null) {
+            throw new BadRequestException("Invoice request is required");
+        }
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Invoice must contain at least one line item");
         }
@@ -182,6 +185,12 @@ public class BillingService {
 
     @Transactional
     public PaymentDto recordPayment(PaymentRequest req, UserPrincipal principal) {
+        if (req == null) {
+            throw new BadRequestException("Payment request is required");
+        }
+        if (req.invoiceId() == null) {
+            throw new BadRequestException("Invoice is required");
+        }
         Invoice inv = invoiceRepository.findById(req.invoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
 
