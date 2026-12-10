@@ -257,6 +257,15 @@ public class DoctorService {
     }
 
     private void validateDoctorMetrics(DoctorRequest req) {
+        if (req == null) {
+            throw new BadRequestException("Doctor request payload is required");
+        }
+        requireMaxLength(req.fullName(), 150, "Doctor name");
+        requireMaxLength(req.specialization(), 120, "Specialization");
+        requireMaxLength(req.qualification(), 200, "Qualification");
+        requireMaxLength(req.phone(), 30, "Doctor phone");
+        requireMaxLength(req.email(), 150, "Doctor email");
+        requireMaxLength(req.profilePhotoUrl(), 500, "Profile photo URL");
         boolean hasUsername = req.username() != null && !req.username().isBlank();
         boolean hasPassword = req.password() != null && !req.password().isBlank();
         if (hasUsername != hasPassword) {
@@ -267,6 +276,12 @@ public class DoctorService {
         }
         if (req.consultationFee() == null || req.consultationFee().signum() < 0) {
             throw new BadRequestException("Consultation fee cannot be negative");
+        }
+    }
+
+    private void requireMaxLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
         }
     }
 
