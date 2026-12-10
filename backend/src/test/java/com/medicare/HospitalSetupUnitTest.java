@@ -26,6 +26,22 @@ class HospitalSetupUnitTest {
     private HospitalSetupService setupService;
 
     @Test
+    void rejectsMissingDepartmentServiceSettingsAndStaffRequests() {
+        assertThatThrownBy(() -> setupService.createDepartment(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Department request");
+        assertThatThrownBy(() -> setupService.updateDepartment(1L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Department request");
+        assertThatThrownBy(() -> setupService.createService(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Hospital service request");
+        assertThatThrownBy(() -> setupService.updateService(1L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Hospital service request");
+        assertThatThrownBy(() -> setupService.updateSettings(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Hospital settings request");
+        assertThatThrownBy(() -> setupService.createStaff(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Staff name");
+    }
+
+    @Test
     void rejectsOutOfBoundsTaxRateAndDuplicateDepartmentCodeOnUpdate() {
         assertThatThrownBy(() -> setupService.updateSettings(new HospitalSettingsRequest(
                 "MediCare", null, null, null, null, null, null, null,
