@@ -21,6 +21,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -98,4 +100,22 @@ class SecurityAndExceptionUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("different from current password");
     }
+    @Test
+    void refusesToLoadFilesThroughSymlinksOutsideStorageRoot(@TempDir Path tempDir) throws Exception {
+        Path storageRoot = tempDir.resolve("uploads");
+        Path outsideFile = tempDir.resolve("private.txt");
+        Files.createDirectories(storageRoot);
+        Files.writeString(outsideFile, "private content");
+        Path link = storageRoot.resolve("outside-link.txt");
+        try {
+            Files.createSymbolicLink(link, outsideFile);
+        } catch (UnsupportedOperationException | SecurityException ex) {
+            return;
+        }
+
+        FileStorageService storage = new FileStorageService(storageRoot.toString());
+        assertThatThrownBy(() -> storage.loadAsResource("outside-link.txt"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
 }
