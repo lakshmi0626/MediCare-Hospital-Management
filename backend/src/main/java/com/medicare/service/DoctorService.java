@@ -212,6 +212,9 @@ public class DoctorService {
     }
 
     public List<TimeSlotDto> getAvailableSlots(Long doctorId, LocalDate date) {
+        if (doctorId == null || doctorId <= 0) {
+            throw new BadRequestException("Doctor ID must be a positive integer");
+        }
         if (date == null) {
             throw new BadRequestException("Date is required");
         }
