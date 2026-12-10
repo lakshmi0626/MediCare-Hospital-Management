@@ -76,8 +76,21 @@ public class LabController {
     public ResponseEntity<LabTestDto> updateStatus(
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
-        String status = String.valueOf(body.get("status"));
-        Long techId = body.get("assignedTechUserId") != null ? Long.valueOf(body.get("assignedTechUserId").toString()) : null;
+        if (body == null || !(body.get("status") instanceof String status) || status.isBlank()) {
+            throw new com.medicare.exception.BadRequestException("Lab status is required");
+        }
+        Long techId = null;
+        Object rawTechId = body.get("assignedTechUserId");
+        if (rawTechId != null) {
+            try {
+                techId = Long.valueOf(rawTechId.toString());
+                if (techId <= 0) {
+                    throw new NumberFormatException("ID must be positive");
+                }
+            } catch (NumberFormatException ex) {
+                throw new com.medicare.exception.BadRequestException("assignedTechUserId must be a positive integer");
+            }
+        }
         String sampleId = body.get("sampleId") != null ? body.get("sampleId").toString() : null;
         return ResponseEntity.ok(labService.updateStatus(id, status, techId, sampleId));
     }
