@@ -65,8 +65,11 @@ public class AppointmentController {
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST', 'DOCTOR', 'NURSE', 'PATIENT')")
     public ResponseEntity<AppointmentDto> updateStatus(
             @PathVariable Long id,
-            @RequestBody Map<String, String> body,
+            @RequestBody(required = false) Map<String, String> body,
             @AuthenticationPrincipal UserPrincipal principal) {
+        if (body == null || body.get("status") == null || body.get("status").isBlank()) {
+            throw new com.medicare.exception.BadRequestException("Appointment status is required");
+        }
         return ResponseEntity.ok(appointmentService.updateStatus(id, body.get("status"), principal));
     }
 
