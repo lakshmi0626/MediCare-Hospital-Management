@@ -104,6 +104,29 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void labRequestRejectsMissingPatientAndUnknownLinkedRecords() {
+        assertThatThrownBy(() -> labService.createLabRequest(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("patient ID");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(null, null, null, null, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("patient ID");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, 999999L, null, null, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(com.medicare.exception.ResourceNotFoundException.class)
+                .hasMessageContaining("Doctor");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, null, 999999L, null, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(com.medicare.exception.ResourceNotFoundException.class)
+                .hasMessageContaining("Appointment");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, null, null, null, "CBC", "Hematology", 999999L, "ROUTINE", null), null))
+                .isInstanceOf(com.medicare.exception.ResourceNotFoundException.class)
+                .hasMessageContaining("Technician");
+    }
+
+    @Test
     void labServiceRejectsInvalidStatusFiltersAndTerminalTransitions() {
         assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
