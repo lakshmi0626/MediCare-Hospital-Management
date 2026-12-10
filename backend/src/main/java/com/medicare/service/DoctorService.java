@@ -219,9 +219,14 @@ public class DoctorService {
             LocalTime cursor = w.getStartTime();
             while (!cursor.plusMinutes(duration).isAfter(w.getEndTime())) {
                 LocalTime slotEnd = cursor.plusMinutes(duration);
-                boolean isAvailable = bookedAppointments.stream().noneMatch(appointment ->
-                        appointment.getStartTime().isBefore(slotEnd)
-                                && appointment.getEndTime().isAfter(cursor));
+                boolean isAvailable = true;
+                for (Appointment appointment : bookedAppointments) {
+                    if (appointment.getStartTime().isBefore(slotEnd)
+                            && appointment.getEndTime().isAfter(cursor)) {
+                        isAvailable = false;
+                        break;
+                    }
+                }
                 if (date.equals(LocalDate.now()) && !cursor.isAfter(LocalTime.now())) {
                     isAvailable = false;
                 }
