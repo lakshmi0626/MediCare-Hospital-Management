@@ -51,6 +51,16 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("no recorded payments");
 
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(inv.id(), null, "CASH", null, null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("amount is required");
+
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(inv.id(), BigDecimal.ONE, "   ", null, null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("method is required");
+
         // Zero or negative payment rejected
         assertThatThrownBy(() -> billingService.recordPayment(
                 new PaymentRequest(inv.id(), BigDecimal.ZERO, "CASH", null, null), null))
