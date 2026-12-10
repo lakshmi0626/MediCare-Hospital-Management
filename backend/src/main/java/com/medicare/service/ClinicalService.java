@@ -84,6 +84,10 @@ public class ClinicalService {
 
     @Transactional
     public MedicalRecordDto createMedicalRecord(MedicalRecordRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Medical record request is required");
+        if (req.patientId() == null || req.diagnosis() == null || req.diagnosis().isBlank()) {
+            throw new BadRequestException("Patient and diagnosis are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         Doctor doctor = resolveDoctor(req.doctorId(), principal);
@@ -125,6 +129,7 @@ public class ClinicalService {
 
     @Transactional
     public VitalSignsDto recordVitals(VitalSignsRequest req, UserPrincipal principal) {
+        if (req == null || req.patientId() == null) throw new BadRequestException("Vitals request and patient ID are required");
         Patient p = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         VitalSigns v = new VitalSigns();
@@ -176,6 +181,8 @@ public class ClinicalService {
 
     @Transactional
     public PrescriptionDto createPrescription(PrescriptionRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Prescription request is required");
+        if (req.patientId() == null) throw new BadRequestException("Patient ID is required");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Prescription must contain at least one medicine item");
         }
@@ -237,6 +244,11 @@ public class ClinicalService {
 
     @Transactional
     public AdmissionDto createAdmission(AdmissionRequest req) {
+        if (req == null) throw new BadRequestException("Admission request is required");
+        if (req.patientId() == null || req.wardName() == null || req.wardName().isBlank()
+                || req.bedNumber() == null || req.bedNumber().isBlank()) {
+            throw new BadRequestException("Patient, ward, and bed are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         String ward = req.wardName().trim();
