@@ -90,7 +90,7 @@ class ClinicalServiceUnitTest {
         assertThatThrownBy(() -> clinicalService.createPrescription(invalidPatient, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
         PrescriptionRequest invalidAppointment = new PrescriptionRequest(
-                1L, 1L, -1L, null, null,
+                1L, 1L, null, -1L, null,
                 List.of(new PrescriptionItemRequest(null, "Paracetamol", "500mg", "BID", "5 days", 2, null)));
         assertThatThrownBy(() -> clinicalService.createPrescription(invalidAppointment, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
