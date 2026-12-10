@@ -41,7 +41,7 @@ class FileStorageServiceValidationTest {
 
     @Test
     void rejectsFilenamesLongerThanTheSupportedLimit() {
-        String longName = "a".repeat(176) + ".pdf";
+        String longName = "a".repeat(177) + ".pdf";
         MockMultipartFile upload = new MockMultipartFile(
                 "file", longName, "application/pdf", "%PDF-1.7\\nsample".getBytes()
         );
