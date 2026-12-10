@@ -50,6 +50,9 @@ public class FileStorageService {
 
         String originalName = file.getOriginalFilename() == null ? "document" : Paths.get(file.getOriginalFilename()).getFileName().toString();
         String sanitizedName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (sanitizedName.length() > 180) {
+            throw new BadRequestException("Filename must not exceed 180 characters");
+        }
         String ext = "";
         int dotIdx = sanitizedName.lastIndexOf('.');
         if (dotIdx > 0 && dotIdx < sanitizedName.length() - 1) {

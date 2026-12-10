@@ -40,6 +40,7 @@ class FileStorageServiceValidationTest {
     }
 
     @Test
+
     void rejectsUploadsLargerThanTenMegabytes() {
         byte[] oversizedContent = new byte[10 * 1024 * 1024 + 1];
         MockMultipartFile oversized = new MockMultipartFile(
@@ -49,6 +50,17 @@ class FileStorageServiceValidationTest {
         assertThatThrownBy(() -> fileStorageService.store(oversized, "reports"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("10 MB");
+=======
+    void rejectsFilenamesLongerThanTheSupportedLimit() {
+        String longName = "a".repeat(177) + ".pdf";
+        MockMultipartFile upload = new MockMultipartFile(
+                "file", longName, "application/pdf", "%PDF-1.7\\nsample".getBytes()
+        );
+
+        assertThatThrownBy(() -> fileStorageService.store(upload, "reports"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("180 characters");
+
     }
 
     @Test
