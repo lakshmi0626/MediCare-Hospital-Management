@@ -130,6 +130,9 @@ public class PatientService {
     }
 
     private void applyRequest(Patient p, PatientRequest req) {
+        if (req == null) {
+            throw new BadRequestException("Patient profile payload is required");
+        }
         if (req.dateOfBirth() != null && req.dateOfBirth().isAfter(LocalDate.now())) {
             throw new BadRequestException("Date of birth cannot be in the future");
         }
