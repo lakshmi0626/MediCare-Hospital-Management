@@ -27,6 +27,18 @@ class ClinicalServiceUnitTest {
     private ClinicalService clinicalService;
 
     @Test
+    void rejectsMissingClinicalMutationPayloads() {
+        assertThatThrownBy(() -> clinicalService.createMedicalRecord(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Medical record request");
+        assertThatThrownBy(() -> clinicalService.recordVitals(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Vitals request");
+        assertThatThrownBy(() -> clinicalService.createPrescription(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Prescription request");
+        assertThatThrownBy(() -> clinicalService.createAdmission(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Admission request");
+    }
+
+    @Test
     void preventsDoubleBedOccupancyAndDischargedReopening() {
         AdmissionDto first = clinicalService.createAdmission(new AdmissionRequest(
                 1L, 1L, 1L, null, "ICU-East", "B-99", "Observation", "Monitor vitals"));
@@ -68,6 +80,23 @@ class ClinicalServiceUnitTest {
                 .hasMessageContaining("terminal transferred");
         assertThat(clinicalService.updateCareNotes(admission.id(), "Handover recorded", "TRANSFERRED").status())
                 .isEqualTo("TRANSFERRED");
+    }
+
+    @Test
+    void rejectsIncompletePrescriptionItemsAndNonPositiveQuantities() {
+        PrescriptionRequest missingDosage = new PrescriptionRequest(
+                1L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", " ", "BID", "5 days", 2, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(missingDosage, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("dosage, frequency, and duration");
+
+        PrescriptionRequest zeroQuantity = new PrescriptionRequest(
+                1L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", "500mg", "BID", "5 days", 0, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(zeroQuantity, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("quantity must be positive");
     }
 
     @Test
