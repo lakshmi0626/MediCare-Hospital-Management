@@ -52,6 +52,7 @@ public class PharmacyService {
 
     @Transactional
     public MedicineDto createMedicine(MedicineRequest req) {
+        if (req == null) throw new BadRequestException("Medicine request is required");
         Medicine m = new Medicine();
         m.setMedicineCode(generateMedicineCode());
         applyMedicineRequest(m, req);
@@ -62,6 +63,7 @@ public class PharmacyService {
 
     @Transactional
     public MedicineDto updateMedicine(Long id, MedicineRequest req) {
+        if (req == null) throw new BadRequestException("Medicine request is required");
         Medicine m = medicineRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found"));
         applyMedicineRequest(m, req);
@@ -79,6 +81,10 @@ public class PharmacyService {
 
     @Transactional
     public MedicineBatchDto addBatch(MedicineBatchRequest req) {
+        if (req == null) throw new BadRequestException("Medicine batch request is required");
+        if (req.medicineId() == null || req.expiryDate() == null || req.batchNumber() == null || req.batchNumber().isBlank()) {
+            throw new BadRequestException("Medicine, batch number, and expiry date are required");
+        }
         Medicine med = medicineRepository.findById(req.medicineId())
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found"));
         if (req.expiryDate().isBefore(LocalDate.now())) {
@@ -106,6 +112,7 @@ public class PharmacyService {
 
     @Transactional
     public MedicineBatchDto adjustStock(StockAdjustmentRequest req) {
+        if (req == null || req.batchId() == null) throw new BadRequestException("Stock adjustment and batch ID are required");
         MedicineBatch b = batchRepository.findById(req.batchId())
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine batch not found"));
         int nextQty = b.getQuantityAvailable() + req.adjustmentDelta();
@@ -137,6 +144,8 @@ public class PharmacyService {
 
     @Transactional
     public PharmacySaleDto createSale(PharmacySaleRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Pharmacy sale request is required");
+        if (req.paymentMethod() == null || req.paymentMethod().isBlank()) throw new BadRequestException("Payment method is required");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Sale must contain at least one medicine item");
         }
