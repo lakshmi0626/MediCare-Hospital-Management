@@ -94,6 +94,20 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void appointmentBookingRejectsNonPositivePatientDoctorAndDepartmentIds() {
+        LocalDate date = LocalDate.now().plusDays(10);
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(0L, 1L, null, date, LocalTime.of(10, 0), null, "Checkup", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(1L, -1L, null, date, LocalTime.of(10, 0), null, "Checkup", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(1L, 1L, 0L, date, LocalTime.of(10, 0), null, "Checkup", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Department ID");
+    }
+
+    @Test
     void appointmentBookingRejectsOverlongReasonAndNotesBeforeDatabaseAccess() {
         String longText = "x".repeat(2001);
         AppointmentRequest longReason = new AppointmentRequest(
