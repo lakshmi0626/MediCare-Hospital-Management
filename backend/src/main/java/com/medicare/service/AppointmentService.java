@@ -194,6 +194,10 @@ public class AppointmentService {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
 
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new BadRequestException("Appointment status is required");
+        }
+
         AppointmentStatus next;
         try {
             next = AppointmentStatus.valueOf(statusStr.trim().toUpperCase());
