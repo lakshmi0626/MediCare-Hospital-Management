@@ -35,6 +35,7 @@ class BillingAndPharmacyUnitTest {
     private PharmacyService pharmacyService;
 
     @Test
+
     void pharmacyRejectsNullMutationRequestsWithControlledErrors() {
         assertThatThrownBy(() -> pharmacyService.createMedicine(null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Medicine request is required");
@@ -46,6 +47,19 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Stock adjustment");
         assertThatThrownBy(() -> pharmacyService.createSale(null, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Pharmacy sale request is required");
+=======
+    void rejectsNullInvoiceAndPaymentRequestsWithControlledErrors() {
+        assertThatThrownBy(() -> billingService.createInvoice(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice request is required");
+        assertThatThrownBy(() -> billingService.recordPayment(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Payment request is required");
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(null, BigDecimal.ONE, "CASH", null, null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice is required");
+
     }
 
     @Test

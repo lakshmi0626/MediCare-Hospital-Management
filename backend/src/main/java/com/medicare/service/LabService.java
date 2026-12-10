@@ -148,19 +148,26 @@ public class LabService {
     public LabTestDto updateStatus(Long id, String statusStr, Long assignedTechUserId, String sampleId) {
         LabTest lt = labTestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new BadRequestException("Lab status is required");
+        }
         LabTestStatus next;
         try {
             next = LabTestStatus.valueOf(statusStr.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid lab status: " + statusStr);
         }
-        if (lt.getStatus() == LabTestStatus.DELIVERED && next != LabTestStatus.DELIVERED) {
+        LabTestStatus current = lt.getStatus();
+        if (current == LabTestStatus.DELIVERED && next != LabTestStatus.DELIVERED) {
             throw new BadRequestException("Cannot modify a delivered lab test report");
         }
-        if (lt.getStatus() == LabTestStatus.COMPLETED
+        if (current == LabTestStatus.COMPLETED
                 && next != LabTestStatus.COMPLETED
                 && next != LabTestStatus.DELIVERED) {
             throw new BadRequestException("Completed lab test can only transition to DELIVERED");
+        }
+        if (!isAllowedStatusTransition(current, next)) {
+            throw new BadRequestException("Invalid lab status transition from " + current + " to " + next);
         }
         lt.setStatus(next);
         if (assignedTechUserId != null) {
@@ -248,6 +255,19 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
+    }
+
+    private boolean isAllowedStatusTransition(LabTestStatus current, LabTestStatus next) {
+        if (current == next) {
+            return true;
+        }
+        return switch (current) {
+            case REQUESTED -> next == LabTestStatus.SAMPLE_COLLECTED;
+            case SAMPLE_COLLECTED -> next == LabTestStatus.PROCESSING;
+            case PROCESSING -> next == LabTestStatus.COMPLETED;
+            case COMPLETED -> next == LabTestStatus.DELIVERED;
+            case DELIVERED -> false;
+        };
     }
 
     private String generateRequestCode() {

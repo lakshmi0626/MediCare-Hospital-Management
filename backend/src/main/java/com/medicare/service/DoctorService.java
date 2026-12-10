@@ -251,6 +251,11 @@ public class DoctorService {
     }
 
     private void validateDoctorMetrics(DoctorRequest req) {
+        boolean hasUsername = req.username() != null && !req.username().isBlank();
+        boolean hasPassword = req.password() != null && !req.password().isBlank();
+        if (hasUsername != hasPassword) {
+            throw new BadRequestException("Both username and password are required to create a doctor login");
+        }
         if (req.experienceYears() < 0) {
             throw new BadRequestException("Experience years cannot be negative");
         }
