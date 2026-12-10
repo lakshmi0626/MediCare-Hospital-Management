@@ -8,6 +8,8 @@ import com.medicare.exception.BadRequestException;
 import com.medicare.exception.ResourceNotFoundException;
 import com.medicare.repository.UserRepository;
 import com.medicare.service.AuthService;
+import com.medicare.service.AuditService;
+import com.medicare.repository.AuditLogRepository;
 import com.medicare.service.FileStorageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,10 +46,32 @@ class SecurityAndExceptionUnitTest {
     private AuthService authService;
 
     @Autowired
+    private AuditService auditService;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Test
+    void auditLogTextFieldsAreBoundedToDatabaseColumnLengths() {
+        auditService.logForUser(1L, "U".repeat(100), "R".repeat(60),
+                "A".repeat(100), "E".repeat(100), "I".repeat(80), "details");
+
+        var saved = auditLogRepository.findAll().stream()
+                .filter(entry -> entry.getAction().startsWith("A"))
+                .findFirst().orElseThrow();
+
+        org.assertj.core.api.Assertions.assertThat(saved.getUsername()).hasSize(80);
+        org.assertj.core.api.Assertions.assertThat(saved.getUserRole()).hasSize(40);
+        org.assertj.core.api.Assertions.assertThat(saved.getAction()).hasSize(80);
+        org.assertj.core.api.Assertions.assertThat(saved.getEntityType()).hasSize(80);
+        org.assertj.core.api.Assertions.assertThat(saved.getEntityId()).hasSize(60);
+    }
 
     @Test
     void securityHeadersAreIncludedOnPublicAndAuthenticatedEndpoints() throws Exception {

@@ -27,9 +27,9 @@ public class AuditService {
         } else {
             log.setUsername("SYSTEM");
         }
-        log.setAction(action);
-        log.setEntityType(entityType);
-        log.setEntityId(entityId);
+        log.setAction(bounded(action, 80, "UNKNOWN"));
+        log.setEntityType(bounded(entityType, 80, null));
+        log.setEntityId(bounded(entityId, 60, null));
         log.setDetails(details);
         auditLogRepository.save(log);
     }
@@ -37,12 +37,19 @@ public class AuditService {
     public void logForUser(Long userId, String username, String role, String action, String entityType, String entityId, String details) {
         AuditLog log = new AuditLog();
         log.setUserId(userId);
-        log.setUsername(username);
-        log.setUserRole(role);
-        log.setAction(action);
-        log.setEntityType(entityType);
-        log.setEntityId(entityId);
+        log.setUsername(bounded(username, 80, "SYSTEM"));
+        log.setUserRole(bounded(role, 40, null));
+        log.setAction(bounded(action, 80, "UNKNOWN"));
+        log.setEntityType(bounded(entityType, 80, null));
+        log.setEntityId(bounded(entityId, 60, null));
         log.setDetails(details);
         auditLogRepository.save(log);
     }
+
+    private String bounded(String value, int maxLength, String fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        String normalized = value.trim();
+        return normalized.length() <= maxLength ? normalized : normalized.substring(0, maxLength);
+    }
 }
+
