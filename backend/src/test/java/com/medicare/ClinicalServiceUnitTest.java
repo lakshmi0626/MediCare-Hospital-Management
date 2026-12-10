@@ -39,6 +39,19 @@ class ClinicalServiceUnitTest {
     }
 
     @Test
+    @Test
+    void rejectsNonPositiveAdmissionPatientAndOptionalLinkedIds() {
+        assertThatThrownBy(() -> clinicalService.createAdmission(new AdmissionRequest(
+                0L, 1L, 1L, null, "Ward-A", "B-01", "Admission", null)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("valid patient ID");
+        assertThatThrownBy(() -> clinicalService.createAdmission(new AdmissionRequest(
+                1L, 0L, 1L, null, "Ward-A", "B-02", "Admission", null)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> clinicalService.createAdmission(new AdmissionRequest(
+                1L, 1L, -1L, null, "Ward-A", "B-03", "Admission", null)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Department ID");
+    }
+
     void preventsTransferredAdmissionsFromBeingReopened() {
         AdmissionDto admission = clinicalService.createAdmission(new AdmissionRequest(
                 1L, 1L, 1L, null, "Ward-Transfer", "T-01", "Transfer care", null));
