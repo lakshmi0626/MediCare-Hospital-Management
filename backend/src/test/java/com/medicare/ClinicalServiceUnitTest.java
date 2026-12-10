@@ -27,6 +27,18 @@ class ClinicalServiceUnitTest {
     private ClinicalService clinicalService;
 
     @Test
+    void rejectsMissingClinicalMutationPayloads() {
+        assertThatThrownBy(() -> clinicalService.createMedicalRecord(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Medical record request");
+        assertThatThrownBy(() -> clinicalService.recordVitals(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Vitals request");
+        assertThatThrownBy(() -> clinicalService.createPrescription(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Prescription request");
+        assertThatThrownBy(() -> clinicalService.createAdmission(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Admission request");
+    }
+
+    @Test
     void preventsDoubleBedOccupancyAndDischargedReopening() {
         AdmissionDto first = clinicalService.createAdmission(new AdmissionRequest(
                 1L, 1L, 1L, null, "ICU-East", "B-99", "Observation", "Monitor vitals"));
