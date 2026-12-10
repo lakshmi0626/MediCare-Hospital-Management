@@ -133,6 +133,15 @@ public class PatientService {
         if (req.dateOfBirth() != null && req.dateOfBirth().isAfter(LocalDate.now())) {
             throw new BadRequestException("Date of birth cannot be in the future");
         }
+        if (req.fullName() == null || req.fullName().isBlank()) {
+            throw new BadRequestException("Patient name is required");
+        }
+        if (req.gender() == null || req.gender().isBlank()) {
+            throw new BadRequestException("Patient gender is required");
+        }
+        if (req.phone() == null || req.phone().isBlank()) {
+            throw new BadRequestException("Patient phone is required");
+        }
         p.setFullName(req.fullName().trim());
         p.setDateOfBirth(req.dateOfBirth());
         p.setGender(req.gender().trim());
