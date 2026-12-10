@@ -80,6 +80,8 @@ public class PatientService {
     @Transactional
     public PatientDocumentDto uploadDocument(Long patientId, MultipartFile file, String title, String documentType, String notes, UserPrincipal principal) {
         Patient patient = findAndCheckAccess(patientId, principal);
+        requireDocumentTextLength(title, 200, "Document title");
+        requireDocumentTextLength(documentType, 60, "Document type");
         FileStorageService.StoredFile stored = fileStorageService.store(file, "patient_" + patientId);
 
         User uploader = userRepository.findById(principal.getId()).orElse(null);
@@ -167,6 +169,12 @@ public class PatientService {
         p.setBloodGroup(req.bloodGroup() != null && !req.bloodGroup().isBlank() ? req.bloodGroup().trim().toUpperCase() : null);
         p.setAllergies(trimToNull(req.allergies()));
         p.setChronicConditions(trimToNull(req.chronicConditions()));
+    }
+
+    private void requireDocumentTextLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+        }
     }
 
     private void requireMaxLength(String value, int maxLength, String fieldName) {
