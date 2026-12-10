@@ -39,6 +39,18 @@ class NotificationServiceUnitTest {
     }
 
     @Test
+    void ignoresNotificationsWithMissingUserOrBlankRequiredText() {
+        User admin = userRepository.findByUsername("admin").orElseThrow();
+        long before = notificationService.getUnreadCount(admin.getId());
+
+        notificationService.notifyUser(null, "Title", "Message", "INFO", "/");
+        notificationService.notifyUser(admin, null, "Message", "INFO", "/");
+        notificationService.notifyUser(admin, "Title", "  ", "INFO", "/");
+
+        assertThat(notificationService.getUnreadCount(admin.getId())).isEqualTo(before);
+    }
+
+    @Test
     void enforcesOwnershipAndMarksAllUnreadNotificationsRead() {
         User admin = userRepository.findByUsername("admin").orElseThrow();
         User doctor = userRepository.findByUsername("dr.sharma").orElseThrow();
