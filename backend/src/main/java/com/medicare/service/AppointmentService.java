@@ -76,6 +76,7 @@ public class AppointmentService {
     }
 
     public AppointmentDto getAppointment(Long id, UserPrincipal principal) {
+        validateAppointmentId(id);
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         enforceReadAccess(a, principal);
@@ -160,6 +161,7 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDto rescheduleAppointment(Long id, RescheduleRequest req, UserPrincipal principal) {
+        validateAppointmentId(id);
         if (req == null || req.appointmentDate() == null || req.startTime() == null) {
             throw new BadRequestException("Reschedule request, appointment date, and start time are required");
         }
@@ -208,6 +210,7 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDto updateStatus(Long id, String statusStr, UserPrincipal principal) {
+        validateAppointmentId(id);
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
 
@@ -248,6 +251,7 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDto sendReminder(Long id) {
+        validateAppointmentId(id);
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         if (a.getStatus() == AppointmentStatus.CANCELLED || a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.NO_SHOW) {
@@ -261,6 +265,12 @@ public class AppointmentService {
                 "REMINDER", "/appointments");
         auditService.log("SEND_APPOINTMENT_REMINDER", "APPOINTMENT", a.getAppointmentCode(), "Dispatched in-portal reminder");
         return toDto(a);
+    }
+
+    private void validateAppointmentId(Long id) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException("Appointment ID must be a positive integer");
+        }
     }
 
     private void validateAppointmentText(String value, String fieldName) {
