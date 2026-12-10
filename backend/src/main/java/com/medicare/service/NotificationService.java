@@ -70,7 +70,7 @@ public class NotificationService {
         if (linkPath == null || linkPath.isBlank()) return null;
         String normalized = linkPath.trim();
         if (!normalized.startsWith("/") || normalized.startsWith("//")
-                || normalized.contains("\\\\") || normalized.chars().anyMatch(Character::isISOControl)) {
+                || normalized.contains("\\") || normalized.chars().anyMatch(Character::isISOControl)) {
             return null;
         }
         return truncate(normalized, 255);
