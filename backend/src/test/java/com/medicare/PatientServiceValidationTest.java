@@ -64,4 +64,11 @@ class PatientServiceValidationTest {
         assertThat(created.allergies()).isEqualTo("Peanuts");
         assertThat(created.chronicConditions()).isNull();
     }
+    @Test
+    void rejectsMissingPatientProfilePayloadWithControlledError() {
+        assertThatThrownBy(() -> patientService.createPatient(null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("payload is required");
+    }
+
 }
