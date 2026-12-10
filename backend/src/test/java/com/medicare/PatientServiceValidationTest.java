@@ -85,6 +85,18 @@ class PatientServiceValidationTest {
     }
 
     @Test
+    void rejectsPatientDocumentMetadataLongerThanDatabaseColumnsBeforeStorage() {
+        assertThatThrownBy(() -> patientService.uploadDocument(1L, null, "T".repeat(201), "REPORT", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Document title")
+                .hasMessageContaining("200 characters");
+        assertThatThrownBy(() -> patientService.uploadDocument(1L, null, "Report", "D".repeat(61), null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Document type")
+                .hasMessageContaining("60 characters");
+    }
+
+    @Test
     void rejectsMissingPatientProfilePayloadWithControlledError() {
         assertThatThrownBy(() -> patientService.createPatient(null))
                 .isInstanceOf(BadRequestException.class)
