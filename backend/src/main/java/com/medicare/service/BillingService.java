@@ -186,6 +186,13 @@ public class BillingService {
             throw new BadRequestException("Cannot record payment for a refunded invoice");
         }
 
+        if (req.paymentMethod() == null || req.paymentMethod().isBlank()) {
+            throw new BadRequestException("Payment method is required");
+        }
+        if (req.amount() == null) {
+            throw new BadRequestException("Payment amount is required");
+        }
+
         PaymentMethod method;
         try {
             method = PaymentMethod.valueOf(req.paymentMethod().trim().toUpperCase());
