@@ -58,6 +58,19 @@ class ClinicalServiceUnitTest {
     }
 
     @Test
+    void preventsTransferredAdmissionsFromBeingReopened() {
+        AdmissionDto admission = clinicalService.createAdmission(new AdmissionRequest(
+                1L, 1L, 1L, null, "Ward-Transfer", "T-01", "Transfer care", null));
+        AdmissionDto transferred = clinicalService.updateCareNotes(admission.id(), null, "TRANSFERRED");
+        assertThat(transferred.status()).isEqualTo("TRANSFERRED");
+        assertThatThrownBy(() -> clinicalService.updateCareNotes(admission.id(), null, "ADMITTED"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("terminal transferred");
+        assertThat(clinicalService.updateCareNotes(admission.id(), "Handover recorded", "TRANSFERRED").status())
+                .isEqualTo("TRANSFERRED");
+    }
+
+    @Test
     void rejectsBlankMedicineNameWhenNoMedicineIdProvided() {
         PrescriptionRequest invalidRx = new PrescriptionRequest(
                 1L, 1L, null, null, "Notes",
