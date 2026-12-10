@@ -98,4 +98,21 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Tax");
     }
+    @Test
+    void rejectsMalformedInvoiceLineItemsBeforeCalculatingTotals() {
+        InvoiceRequest blankDescription = new InvoiceRequest(
+                1L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid line",
+                List.of(new InvoiceItemRequest("CONSULTATION", "   ", 1, new BigDecimal("10.00"))));
+        assertThatThrownBy(() -> billingService.createInvoice(blankDescription, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice line items");
+
+        InvoiceRequest zeroQuantity = new InvoiceRequest(
+                1L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid quantity",
+                List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 0, new BigDecimal("10.00"))));
+        assertThatThrownBy(() -> billingService.createInvoice(zeroQuantity, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice line items");
+    }
+
 }

@@ -130,6 +130,12 @@ public class BillingService {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         for (InvoiceItemRequest ir : req.items()) {
+            if (ir == null || ir.itemType() == null || ir.itemType().isBlank()
+                    || ir.description() == null || ir.description().isBlank()
+                    || ir.quantity() < 1 || ir.unitPrice() == null
+                    || ir.unitPrice().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BadRequestException("Invoice line items require a type, description, positive quantity, and non-negative unit price");
+            }
             BigDecimal lineTotal = ir.unitPrice().multiply(BigDecimal.valueOf(ir.quantity())).setScale(2, RoundingMode.HALF_UP);
             InvoiceItem item = new InvoiceItem();
             item.setInvoice(inv);
