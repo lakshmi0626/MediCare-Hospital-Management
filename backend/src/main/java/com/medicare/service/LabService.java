@@ -106,6 +106,10 @@ public class LabService {
         if (req == null || req.patientId() == null || req.patientId() <= 0) {
             throw new BadRequestException("Lab request and a valid patient ID are required");
         }
+        validateOptionalId(req.doctorId(), "Doctor ID");
+        validateOptionalId(req.appointmentId(), "Appointment ID");
+        validateOptionalId(req.catalogTestId(), "Catalog test ID");
+        validateOptionalId(req.assignedTechUserId(), "Technician user ID");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
@@ -261,6 +265,12 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
+    }
+
+    private void validateOptionalId(Long id, String fieldName) {
+        if (id != null && id <= 0) {
+            throw new BadRequestException(fieldName + " must be a positive integer");
+        }
     }
 
     private boolean isAllowedStatusTransition(LabTestStatus current, LabTestStatus next) {
