@@ -58,6 +58,21 @@ public class LabService {
 
     @Transactional
     public LabTestCatalog createCatalogItem(LabTestCatalogRequest req) {
+        if (req == null) {
+            throw new BadRequestException("Lab catalog request is required");
+        }
+        requireCatalogLength(req.testCode(), 30, "Test code");
+        requireCatalogLength(req.name(), 180, "Test name");
+        requireCatalogLength(req.category(), 80, "Test category");
+        requireCatalogLength(req.sampleType(), 80, "Sample type");
+        requireCatalogLength(req.normalRange(), 150, "Normal range");
+        requireCatalogLength(req.unit(), 40, "Test unit");
+        if (req.fee() == null || req.fee().signum() < 0) {
+            throw new BadRequestException("Lab test fee cannot be negative or missing");
+        }
+        if (req.turnaroundHours() < 0) {
+            throw new BadRequestException("Turnaround hours cannot be negative");
+        }
         LabTestCatalog c = new LabTestCatalog();
         c.setTestCode(req.testCode().trim().toUpperCase());
         c.setName(req.name().trim());
@@ -69,6 +84,12 @@ public class LabService {
         c.setTurnaroundHours(req.turnaroundHours() > 0 ? req.turnaroundHours() : 24);
         c.setActive(req.active() == null || req.active());
         return catalogRepository.save(c);
+    }
+
+    private void requireCatalogLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+        }
     }
 
     public List<LabTestDto> listLabRequests(Long patientId, String statusStr, UserPrincipal principal) {
