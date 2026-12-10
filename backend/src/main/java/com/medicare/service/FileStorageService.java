@@ -49,7 +49,7 @@ public class FileStorageService {
         }
 
         String rawOriginalName = file.getOriginalFilename() == null ? "document" : file.getOriginalFilename();
-        int lastSeparator = Math.max(rawOriginalName.lastIndexOf('/'), rawOriginalName.lastIndexOf('\\\\'));
+        int lastSeparator = Math.max(rawOriginalName.lastIndexOf('/'), rawOriginalName.lastIndexOf('\\'));
         String originalName = rawOriginalName.substring(lastSeparator + 1);
         if (originalName.isBlank()) {
             throw new BadRequestException("Uploaded filename must not be empty");
