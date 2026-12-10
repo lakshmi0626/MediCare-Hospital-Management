@@ -48,6 +48,20 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsOverlappingAvailabilityWindowsForTheSameDay() {
+        DoctorDto created = doctorService.createDoctor(new DoctorRequest(
+                "Dr. Schedule", 1L, "Cardiology", "DM", 8, "9876501235", "schedule.doc@medicare.example",
+                new BigDecimal("700.00"), null, null, true, null, null));
+        doctorService.saveAvailability(created.id(),
+                new AvailabilityRequest(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(12, 0), 30, true));
+
+        assertThatThrownBy(() -> doctorService.saveAvailability(created.id(),
+                new AvailabilityRequest(DayOfWeek.MONDAY, LocalTime.of(11, 0), LocalTime.of(13, 0), 30, true)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("cannot overlap");
+    }
+
+    @Test
     void createsDoctorWithUniqueCodeAndClampsSlotDuration() {
         DoctorDto created = doctorService.createDoctor(new DoctorRequest(
                 "Dr. Valid", 1L, "Cardiology", "DM", 8, "9876501234", "valid.doc@medicare.example",
