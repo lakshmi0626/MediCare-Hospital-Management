@@ -35,6 +35,20 @@ class BillingAndPharmacyUnitTest {
     private PharmacyService pharmacyService;
 
     @Test
+    void rejectsNullInvoiceAndPaymentRequestsWithControlledErrors() {
+        assertThatThrownBy(() -> billingService.createInvoice(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice request is required");
+        assertThatThrownBy(() -> billingService.recordPayment(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Payment request is required");
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(null, BigDecimal.ONE, "CASH", null, null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invoice is required");
+    }
+
+    @Test
     void billingGuardsInvalidStatusFiltersZeroPaymentsAndDuplicateRefunds() {
         assertThatThrownBy(() -> billingService.listInvoices(null, "NOT_A_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
