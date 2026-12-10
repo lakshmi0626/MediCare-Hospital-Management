@@ -71,4 +71,15 @@ class PatientServiceValidationTest {
                 .hasMessageContaining("payload is required");
     }
 
+    @Test
+    void rejectsMalformedOptionalPatientEmailAddresses() {
+        PatientRequest malformedEmail = new PatientRequest(
+                "Test Patient", null, "Female", "9876543210",
+                "not-an-email", null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> patientService.createPatient(malformedEmail))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("email address is invalid");
+    }
+
 }

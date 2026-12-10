@@ -145,6 +145,10 @@ public class PatientService {
         if (req.phone() == null || req.phone().isBlank()) {
             throw new BadRequestException("Patient phone is required");
         }
+        if (req.email() != null && !req.email().isBlank()
+                && !req.email().trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new BadRequestException("Patient email address is invalid");
+        }
         p.setFullName(req.fullName().trim());
         p.setDateOfBirth(req.dateOfBirth());
         p.setGender(req.gender().trim());
