@@ -253,12 +253,6 @@ public class ClinicalService {
         return list.stream().map(this::toAdmissionDto).toList();
     }
 
-    private void validateOptionalId(Long id, String fieldName) {
-        if (id != null && id <= 0) {
-            throw new BadRequestException(fieldName + " must be a positive integer");
-        }
-    }
-
     @Transactional
     public AdmissionDto createAdmission(AdmissionRequest req) {
         if (req == null) throw new BadRequestException("Admission request is required");
