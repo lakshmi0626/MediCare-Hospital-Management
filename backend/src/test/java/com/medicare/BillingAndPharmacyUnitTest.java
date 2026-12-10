@@ -35,6 +35,18 @@ class BillingAndPharmacyUnitTest {
     private PharmacyService pharmacyService;
 
     @Test
+    void pharmacyRejectsNonPositiveMedicineAndPatientIds() {
+        assertThatThrownBy(() -> pharmacyService.addBatch(new MedicineBatchRequest(
+                0L, "BATCH-ID-TEST", LocalDate.now().plusDays(10), 5,
+                new BigDecimal("2.00"), new BigDecimal("3.00"), "Supplier", LocalDate.now())))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("valid medicine ID");
+        assertThatThrownBy(() -> pharmacyService.createSale(new PharmacySaleRequest(
+                0L, null, "Customer", BigDecimal.ZERO, BigDecimal.ZERO, "CASH",
+                List.of(new PharmacySaleItemRequest(1L, null, 1))), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+    }
+
+    @Test
 
     void pharmacyRejectsNullMutationRequestsWithControlledErrors() {
         assertThatThrownBy(() -> pharmacyService.createMedicine(null))
