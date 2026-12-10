@@ -88,6 +88,8 @@ public class AppointmentService {
         if (req.patientId() == null || req.doctorId() == null || req.appointmentDate() == null || req.startTime() == null) {
             throw new BadRequestException("Patient, doctor, appointment date, and start time are required");
         }
+        validateAppointmentText(req.reason(), "reason");
+        validateAppointmentText(req.notes(), "notes");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         if (principal != null && principal.getRoleName() == RoleName.PATIENT) {
@@ -259,6 +261,12 @@ public class AppointmentService {
                 "REMINDER", "/appointments");
         auditService.log("SEND_APPOINTMENT_REMINDER", "APPOINTMENT", a.getAppointmentCode(), "Dispatched in-portal reminder");
         return toDto(a);
+    }
+
+    private void validateAppointmentText(String value, String fieldName) {
+        if (value != null && value.length() > 2000) {
+            throw new BadRequestException("Appointment " + fieldName + " must not exceed 2000 characters");
+        }
     }
 
     private String generateAppointmentCode() {
