@@ -84,6 +84,10 @@ public class ClinicalService {
 
     @Transactional
     public MedicalRecordDto createMedicalRecord(MedicalRecordRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Medical record request is required");
+        if (req.patientId() == null || req.diagnosis() == null || req.diagnosis().isBlank()) {
+            throw new BadRequestException("Patient and diagnosis are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         Doctor doctor = resolveDoctor(req.doctorId(), principal);
@@ -125,6 +129,7 @@ public class ClinicalService {
 
     @Transactional
     public VitalSignsDto recordVitals(VitalSignsRequest req, UserPrincipal principal) {
+        if (req == null || req.patientId() == null) throw new BadRequestException("Vitals request and patient ID are required");
         Patient p = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         VitalSigns v = new VitalSigns();
@@ -176,6 +181,8 @@ public class ClinicalService {
 
     @Transactional
     public PrescriptionDto createPrescription(PrescriptionRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Prescription request is required");
+        if (req.patientId() == null) throw new BadRequestException("Patient ID is required");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Prescription must contain at least one medicine item");
         }
@@ -197,6 +204,17 @@ public class ClinicalService {
         }
 
         for (PrescriptionItemRequest itemReq : req.items()) {
+            if (itemReq == null) {
+                throw new BadRequestException("Prescription items cannot be null");
+            }
+            if (itemReq.dosage() == null || itemReq.dosage().isBlank()
+                    || itemReq.frequency() == null || itemReq.frequency().isBlank()
+                    || itemReq.duration() == null || itemReq.duration().isBlank()) {
+                throw new BadRequestException("Prescription item dosage, frequency, and duration are required");
+            }
+            if (itemReq.quantity() <= 0) {
+                throw new BadRequestException("Prescription item quantity must be positive");
+            }
             PrescriptionItem item = new PrescriptionItem();
             item.setPrescription(rx);
             if (itemReq.medicineId() != null) {
@@ -213,7 +231,7 @@ public class ClinicalService {
             item.setDosage(itemReq.dosage().trim());
             item.setFrequency(itemReq.frequency().trim());
             item.setDuration(itemReq.duration().trim());
-            item.setQuantity(Math.max(1, itemReq.quantity()));
+            item.setQuantity(itemReq.quantity());
             item.setInstructions(itemReq.instructions());
             rx.getItems().add(item);
         }
@@ -237,6 +255,11 @@ public class ClinicalService {
 
     @Transactional
     public AdmissionDto createAdmission(AdmissionRequest req) {
+        if (req == null) throw new BadRequestException("Admission request is required");
+        if (req.patientId() == null || req.wardName() == null || req.wardName().isBlank()
+                || req.bedNumber() == null || req.bedNumber().isBlank()) {
+            throw new BadRequestException("Patient, ward, and bed are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         String ward = req.wardName().trim();
@@ -283,7 +306,7 @@ public class ClinicalService {
             String currentStatus = adm.getStatus() != null ? adm.getStatus().trim().toUpperCase() : "";
             if (("DISCHARGED".equals(currentStatus) || "TRANSFERRED".equals(currentStatus))
                     && !currentStatus.equals(normalizedStatus)) {
-                throw new BadRequestException("Cannot change a terminal " + currentStatus.toLowerCase() + " admission");
+                throw new BadRequestException("Cannot reopen or change a terminal " + currentStatus.toLowerCase() + " admission");
             }
             adm.setStatus(normalizedStatus);
             if ("DISCHARGED".equals(normalizedStatus) && adm.getDischargeDate() == null) {
