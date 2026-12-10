@@ -4,6 +4,7 @@ import com.medicare.dto.ClinicalDtos.AppointmentDto;
 import com.medicare.dto.ClinicalDtos.AppointmentRequest;
 import com.medicare.dto.ClinicalDtos.RescheduleRequest;
 import com.medicare.dto.OperationsDtos.LabResultRequest;
+import com.medicare.dto.OperationsDtos.LabTestCatalogRequest;
 import com.medicare.dto.OperationsDtos.LabTestDto;
 import com.medicare.dto.OperationsDtos.LabTestRequest;
 import com.medicare.exception.BadRequestException;
@@ -133,6 +134,24 @@ class ClinicalWorkflowUnitTest {
         assertThatThrownBy(() -> appointmentService.updateStatus(1L, "   ", null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("required");
+    }
+
+    @Test
+    void labCatalogRejectsMissingBlankOversizedAndInvalidValues() {
+        assertThatThrownBy(() -> labService.createCatalogItem(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("request is required");
+        assertThatThrownBy(() -> labService.createCatalogItem(new LabTestCatalogRequest(
+                " ", "CBC", "Hematology", "Blood", null, "g/dL", new java.math.BigDecimal("10.00"), 24, true)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Test code");
+        assertThatThrownBy(() -> labService.createCatalogItem(new LabTestCatalogRequest(
+                "CBC", "C".repeat(151), "Hematology", "Blood", null, "g/dL", new java.math.BigDecimal("10.00"), 24, true)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("150 characters");
+        assertThatThrownBy(() -> labService.createCatalogItem(new LabTestCatalogRequest(
+                "CBC", "Complete Blood Count", "Hematology", "Blood", null, "g/dL", new java.math.BigDecimal("-1.00"), 24, true)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("fee");
+        assertThatThrownBy(() -> labService.createCatalogItem(new LabTestCatalogRequest(
+                "CBC", "Complete Blood Count", "Hematology", "Blood", null, "g/dL", new java.math.BigDecimal("10.00"), 0, true)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Turnaround");
     }
 
     @Test
