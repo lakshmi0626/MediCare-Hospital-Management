@@ -159,6 +159,12 @@ public class DoctorService {
 
     @Transactional
     public AvailabilityDto saveAvailability(Long doctorId, AvailabilityRequest req) {
+        if (doctorId == null || doctorId <= 0) {
+            throw new BadRequestException("Doctor ID must be a positive integer");
+        }
+        if (req == null || req.dayOfWeek() == null || req.startTime() == null || req.endTime() == null) {
+            throw new BadRequestException("Availability day, start time, and end time are required");
+        }
         if (!req.endTime().isAfter(req.startTime())) {
             throw new BadRequestException("End time must be after start time");
         }
