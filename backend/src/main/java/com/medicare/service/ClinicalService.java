@@ -182,7 +182,10 @@ public class ClinicalService {
     @Transactional
     public PrescriptionDto createPrescription(PrescriptionRequest req, UserPrincipal principal) {
         if (req == null) throw new BadRequestException("Prescription request is required");
-        if (req.patientId() == null) throw new BadRequestException("Patient ID is required");
+        validateRequiredId(req.patientId(), "Patient ID");
+        validateOptionalId(req.doctorId(), "Doctor ID");
+        validateOptionalId(req.medicalRecordId(), "Medical record ID");
+        validateOptionalId(req.appointmentId(), "Appointment ID");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Prescription must contain at least one medicine item");
         }
@@ -212,6 +215,7 @@ public class ClinicalService {
                     || itemReq.duration() == null || itemReq.duration().isBlank()) {
                 throw new BadRequestException("Prescription item dosage, frequency, and duration are required");
             }
+            validateOptionalId(itemReq.medicineId(), "Medicine ID");
             if (itemReq.quantity() <= 0) {
                 throw new BadRequestException("Prescription item quantity must be positive");
             }
@@ -256,10 +260,13 @@ public class ClinicalService {
     @Transactional
     public AdmissionDto createAdmission(AdmissionRequest req) {
         if (req == null) throw new BadRequestException("Admission request is required");
-        if (req.patientId() == null || req.wardName() == null || req.wardName().isBlank()
+        if (req.patientId() == null || req.patientId() <= 0 || req.wardName() == null || req.wardName().isBlank()
                 || req.bedNumber() == null || req.bedNumber().isBlank()) {
-            throw new BadRequestException("Patient, ward, and bed are required");
+            throw new BadRequestException("A valid patient ID, ward, and bed are required");
         }
+        validateOptionalId(req.doctorId(), "Doctor ID");
+        validateOptionalId(req.departmentId(), "Department ID");
+        validateOptionalId(req.assignedNurseUserId(), "Assigned nurse user ID");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         String ward = req.wardName().trim();
@@ -388,6 +395,14 @@ public class ClinicalService {
                 v.getPulseRate(), v.getOxygenSaturation(), v.getRespiratoryRate(),
                 v.getWeightKg(), v.getHeightCm(), v.getCareNotes(), v.getRecordedAt()
         );
+    }
+
+    private void validateRequiredId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+    }
+
+    private void validateOptionalId(Long id, String fieldName) {
+        if (id != null && id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     public PrescriptionDto toPrescriptionDto(Prescription rx) {

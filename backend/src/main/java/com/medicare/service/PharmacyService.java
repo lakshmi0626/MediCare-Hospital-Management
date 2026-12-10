@@ -64,6 +64,7 @@ public class PharmacyService {
     @Transactional
     public MedicineDto updateMedicine(Long id, MedicineRequest req) {
         if (req == null) throw new BadRequestException("Medicine request is required");
+        validateId(id, "Medicine ID");
         Medicine m = medicineRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found"));
         applyMedicineRequest(m, req);
@@ -82,8 +83,8 @@ public class PharmacyService {
     @Transactional
     public MedicineBatchDto addBatch(MedicineBatchRequest req) {
         if (req == null) throw new BadRequestException("Medicine batch request is required");
-        if (req.medicineId() == null || req.expiryDate() == null || req.batchNumber() == null || req.batchNumber().isBlank()) {
-            throw new BadRequestException("Medicine, batch number, and expiry date are required");
+        if (req.medicineId() == null || req.medicineId() <= 0 || req.expiryDate() == null || req.batchNumber() == null || req.batchNumber().isBlank()) {
+            throw new BadRequestException("A valid medicine ID, batch number, and expiry date are required");
         }
         Medicine med = medicineRepository.findById(req.medicineId())
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found"));
@@ -112,7 +113,7 @@ public class PharmacyService {
 
     @Transactional
     public MedicineBatchDto adjustStock(StockAdjustmentRequest req) {
-        if (req == null || req.batchId() == null) throw new BadRequestException("Stock adjustment and batch ID are required");
+        if (req == null || req.batchId() == null || req.batchId() <= 0) throw new BadRequestException("Stock adjustment and a valid batch ID are required");
         MedicineBatch b = batchRepository.findById(req.batchId())
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine batch not found"));
         int nextQty = b.getQuantityAvailable() + req.adjustmentDelta();
@@ -145,6 +146,8 @@ public class PharmacyService {
     @Transactional
     public PharmacySaleDto createSale(PharmacySaleRequest req, UserPrincipal principal) {
         if (req == null) throw new BadRequestException("Pharmacy sale request is required");
+        if (req.patientId() != null && req.patientId() <= 0) throw new BadRequestException("Patient ID must be a positive integer");
+        if (req.prescriptionId() != null && req.prescriptionId() <= 0) throw new BadRequestException("Prescription ID must be a positive integer");
         if (req.paymentMethod() == null || req.paymentMethod().isBlank()) throw new BadRequestException("Payment method is required");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Sale must contain at least one medicine item");
@@ -178,6 +181,12 @@ public class PharmacyService {
         LocalDate today = LocalDate.now();
 
         for (PharmacySaleItemRequest itemReq : req.items()) {
+            if (itemReq == null || itemReq.medicineId() == null || itemReq.medicineId() <= 0) {
+                throw new BadRequestException("Medicine ID must be a positive integer");
+            }
+            if (itemReq.batchId() != null && itemReq.batchId() <= 0) {
+                throw new BadRequestException("Batch ID must be a positive integer");
+            }
             Medicine med = medicineRepository.findById(itemReq.medicineId())
                     .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + itemReq.medicineId()));
 
@@ -242,6 +251,10 @@ public class PharmacyService {
         auditService.log("DISPENSE_MEDICINE", "PHARMACY_SALE", sale.getSaleCode(),
                 "Completed pharmacy sale total=" + sale.getTotalAmount());
         return toSaleDto(sale);
+    }
+
+    private void validateId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     private String generateMedicineCode() {
