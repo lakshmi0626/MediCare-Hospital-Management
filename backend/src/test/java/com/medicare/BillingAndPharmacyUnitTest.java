@@ -47,7 +47,9 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Stock adjustment");
         assertThatThrownBy(() -> pharmacyService.createSale(null, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Pharmacy sale request is required");
-=======
+    }
+
+    @Test
     void rejectsNullInvoiceAndPaymentRequestsWithControlledErrors() {
         assertThatThrownBy(() -> billingService.createInvoice(null, null))
                 .isInstanceOf(BadRequestException.class)
