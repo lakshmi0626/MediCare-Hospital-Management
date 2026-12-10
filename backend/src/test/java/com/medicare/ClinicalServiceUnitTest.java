@@ -70,6 +70,23 @@ class ClinicalServiceUnitTest {
     }
 
     @Test
+    void rejectsIncompletePrescriptionItemsAndNonPositiveQuantities() {
+        PrescriptionRequest missingDosage = new PrescriptionRequest(
+                1L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", " ", "BID", "5 days", 2, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(missingDosage, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("dosage, frequency, and duration");
+
+        PrescriptionRequest zeroQuantity = new PrescriptionRequest(
+                1L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", "500mg", "BID", "5 days", 0, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(zeroQuantity, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("quantity must be positive");
+    }
+
+    @Test
     void rejectsBlankMedicineNameWhenNoMedicineIdProvided() {
         PrescriptionRequest invalidRx = new PrescriptionRequest(
                 1L, 1L, null, null, "Notes",
