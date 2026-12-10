@@ -44,6 +44,16 @@ public class HospitalSetupService {
         this.auditService = auditService;
     }
 
+    private void validateHospitalServiceRequest(HospitalServiceRequest req) {
+        if (req == null) throw new BadRequestException("Hospital service request is required");
+        if (req.code() == null || req.code().isBlank()
+                || req.name() == null || req.name().isBlank()
+                || req.category() == null || req.category().isBlank()
+                || req.unitPrice() == null || req.unitPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("Service code, name, category, and a non-negative unit price are required");
+        }
+    }
+
     public List<DepartmentDto> listDepartments(boolean activeOnly) {
         List<Department> depts = activeOnly ? departmentRepository.findByActiveTrueOrderByNameAsc() : departmentRepository.findAll();
         return depts.stream().map(this::toDepartmentDto).toList();
@@ -51,6 +61,10 @@ public class HospitalSetupService {
 
     @Transactional
     public DepartmentDto createDepartment(DepartmentRequest req) {
+        if (req == null) throw new BadRequestException("Department request is required");
+        if (req.code() == null || req.code().isBlank() || req.name() == null || req.name().isBlank()) {
+            throw new BadRequestException("Department name and code are required");
+        }
         if (departmentRepository.existsByCode(req.code().trim().toUpperCase())) {
             throw new ConflictException("Department code already exists");
         }
@@ -69,6 +83,10 @@ public class HospitalSetupService {
 
     @Transactional
     public DepartmentDto updateDepartment(Long id, DepartmentRequest req) {
+        if (req == null) throw new BadRequestException("Department request is required");
+        if (req.code() == null || req.code().isBlank() || req.name() == null || req.name().isBlank()) {
+            throw new BadRequestException("Department name and code are required");
+        }
         Department d = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
         String normalizedCode = req.code().trim().toUpperCase();
@@ -95,6 +113,7 @@ public class HospitalSetupService {
 
     @Transactional
     public HospitalServiceDto createService(HospitalServiceRequest req) {
+        validateHospitalServiceRequest(req);
         if (hospitalServiceRepository.existsByCode(req.code().trim().toUpperCase())) {
             throw new ConflictException("Service code already exists");
         }
@@ -116,6 +135,7 @@ public class HospitalSetupService {
 
     @Transactional
     public HospitalServiceDto updateService(Long id, HospitalServiceRequest req) {
+        validateHospitalServiceRequest(req);
         HospitalService s = hospitalServiceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital service not found"));
         String normalizedCode = req.code().trim().toUpperCase();
@@ -155,6 +175,11 @@ public class HospitalSetupService {
 
     @Transactional
     public HospitalSettings updateSettings(HospitalSettingsRequest req) {
+        if (req == null) throw new BadRequestException("Hospital settings request is required");
+        if (req.defaultTaxRate() == null || req.currencySymbol() == null || req.currencySymbol().isBlank()
+                || req.hospitalName() == null || req.hospitalName().isBlank()) {
+            throw new BadRequestException("Hospital name, currency symbol, and tax rate are required");
+        }
         if (req.defaultTaxRate().compareTo(BigDecimal.ZERO) < 0 || req.defaultTaxRate().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new BadRequestException("Default tax rate must be between 0 and 100");
         }
@@ -180,6 +205,12 @@ public class HospitalSetupService {
 
     @Transactional
     public StaffDto createStaff(StaffRequest req) {
+        if (req == null || req.fullName() == null || req.fullName().isBlank()
+                || req.designation() == null || req.designation().isBlank()
+                || req.staffRole() == null || req.staffRole().isBlank()
+                || req.phone() == null || req.phone().isBlank()) {
+            throw new BadRequestException("Staff name, designation, role, and phone are required");
+        }
         Staff st = new Staff();
         st.setStaffCode(generateStaffCode());
         st.setFullName(req.fullName().trim());
