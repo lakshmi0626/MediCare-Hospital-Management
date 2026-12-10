@@ -42,7 +42,7 @@ class FileStorageServiceValidationTest {
     @Test
     void stripsWindowsAndUnixPathComponentsFromOriginalFilename() {
         MockMultipartFile windowsUpload = new MockMultipartFile(
-                "file", "C:\\\\private\\\\report.pdf", "application/pdf", "%PDF-1.7\\\\nsample".getBytes()
+                "file", "C:\\private\\report.pdf", "application/pdf", "%PDF-1.7\\\\nsample".getBytes()
         );
         MockMultipartFile unixUpload = new MockMultipartFile(
                 "file", "/private/report.pdf", "application/pdf", "%PDF-1.7\\\\nsample".getBytes()
