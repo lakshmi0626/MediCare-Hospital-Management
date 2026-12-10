@@ -208,7 +208,9 @@ public class AppointmentService {
             }
         }
 
-        if ((a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED)
+        if ((a.getStatus() == AppointmentStatus.COMPLETED
+                || a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW)
                 && a.getStatus() != next) {
             throw new BadRequestException("Cannot change status of a " + a.getStatus().name().toLowerCase() + " appointment");
         }
