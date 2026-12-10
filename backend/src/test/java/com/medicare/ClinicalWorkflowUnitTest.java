@@ -147,6 +147,22 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void labRequestRejectsNonPositiveOptionalLinkedRecordIds() {
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, 0L, null, null, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, null, -1L, null, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, null, null, 0L, "CBC", "Hematology", null, "ROUTINE", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Catalog test ID");
+        assertThatThrownBy(() -> labService.createLabRequest(
+                new LabTestRequest(1L, null, null, null, "CBC", "Hematology", -2L, "ROUTINE", null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Technician user ID");
+    }
+
+    @Test
     void labServiceRejectsInvalidStatusFiltersAndTerminalTransitions() {
         assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
