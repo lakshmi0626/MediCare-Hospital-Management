@@ -197,6 +197,17 @@ public class ClinicalService {
         }
 
         for (PrescriptionItemRequest itemReq : req.items()) {
+            if (itemReq == null) {
+                throw new BadRequestException("Prescription items cannot be null");
+            }
+            if (itemReq.dosage() == null || itemReq.dosage().isBlank()
+                    || itemReq.frequency() == null || itemReq.frequency().isBlank()
+                    || itemReq.duration() == null || itemReq.duration().isBlank()) {
+                throw new BadRequestException("Prescription item dosage, frequency, and duration are required");
+            }
+            if (itemReq.quantity() <= 0) {
+                throw new BadRequestException("Prescription item quantity must be positive");
+            }
             PrescriptionItem item = new PrescriptionItem();
             item.setPrescription(rx);
             if (itemReq.medicineId() != null) {
@@ -213,7 +224,7 @@ public class ClinicalService {
             item.setDosage(itemReq.dosage().trim());
             item.setFrequency(itemReq.frequency().trim());
             item.setDuration(itemReq.duration().trim());
-            item.setQuantity(Math.max(1, itemReq.quantity()));
+            item.setQuantity(itemReq.quantity());
             item.setInstructions(itemReq.instructions());
             rx.getItems().add(item);
         }
