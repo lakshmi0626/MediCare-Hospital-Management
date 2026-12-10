@@ -175,6 +175,20 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void labOperationsRejectInvalidIdsAndMissingResultPayloads() {
+        assertThatThrownBy(() -> labService.getLabTest(0L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Lab test ID");
+        assertThatThrownBy(() -> labService.updateStatus(-1L, "PROCESSING", null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Lab test ID");
+        assertThatThrownBy(() -> labService.updateStatus(1L, "PROCESSING", 0L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Technician user ID");
+        assertThatThrownBy(() -> labService.enterResult(1L, null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("result value");
+        assertThatThrownBy(() -> labService.loadReportFile(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Lab test ID");
+    }
+
+    @Test
     void labServiceRejectsInvalidStatusFiltersAndTerminalTransitions() {
         assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
