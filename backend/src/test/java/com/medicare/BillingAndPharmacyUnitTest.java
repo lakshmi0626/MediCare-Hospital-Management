@@ -65,6 +65,23 @@ class BillingAndPharmacyUnitTest {
     }
 
     @Test
+    void billingRejectsNonPositivePatientAppointmentAndInvoiceIds() {
+        InvoiceRequest invalidPatient = new InvoiceRequest(
+                0L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid patient",
+                List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, BigDecimal.ONE)));
+        assertThatThrownBy(() -> billingService.createInvoice(invalidPatient, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        InvoiceRequest invalidAppointment = new InvoiceRequest(
+                1L, -1L, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid appointment",
+                List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, BigDecimal.ONE)));
+        assertThatThrownBy(() -> billingService.createInvoice(invalidAppointment, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(0L, BigDecimal.ONE, "CASH", null, null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("invoice ID");
+    }
+
+    @Test
     void billingGuardsInvalidStatusFiltersZeroPaymentsAndDuplicateRefunds() {
         assertThatThrownBy(() -> billingService.listInvoices(null, "NOT_A_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
