@@ -40,6 +40,18 @@ class FileStorageServiceValidationTest {
     }
 
     @Test
+    void stripsWindowsAndUnixPathComponentsFromOriginalFilename() {
+        MockMultipartFile upload = new MockMultipartFile(
+                "file", "C:\\private\\report.pdf", "application/pdf", "%PDF-1.7\\nsample".getBytes()
+        );
+
+        FileStorageService.StoredFile stored = fileStorageService.store(upload, "reports");
+
+        assertThat(stored.originalName()).isEqualTo("report.pdf");
+        assertThat(stored.relativePath()).startsWith("reports/");
+    }
+
+    @Test
     void rejectsEmptyUploads() {
         MockMultipartFile upload = new MockMultipartFile(
                 "file", "empty.pdf", "application/pdf", new byte[0]
