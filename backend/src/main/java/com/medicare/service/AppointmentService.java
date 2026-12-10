@@ -106,6 +106,9 @@ public class AppointmentService {
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Appointment date cannot be in the past");
         }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Appointment time cannot be in the past");
+        }
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
         if (!endTime.isAfter(req.startTime())) {
             throw new BadRequestException("End time must be after start time");
@@ -159,6 +162,9 @@ public class AppointmentService {
         }
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Rescheduled appointment date cannot be in the past");
+        }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Rescheduled appointment time cannot be in the past");
         }
 
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
