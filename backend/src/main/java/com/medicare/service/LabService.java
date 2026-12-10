@@ -103,6 +103,9 @@ public class LabService {
 
     @Transactional
     public LabTestDto createLabRequest(LabTestRequest req, UserPrincipal principal) {
+        if (req == null || req.patientId() == null || req.patientId() <= 0) {
+            throw new BadRequestException("Lab request and a valid patient ID are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
@@ -111,12 +114,14 @@ public class LabService {
         lt.setPatient(patient);
 
         if (req.doctorId() != null) {
-            lt.setDoctor(doctorRepository.findById(req.doctorId()).orElse(null));
+            lt.setDoctor(doctorRepository.findById(req.doctorId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Doctor not found")));
         } else if (principal != null && principal.getRoleName() == RoleName.DOCTOR) {
             doctorRepository.findByUserId(principal.getId()).ifPresent(lt::setDoctor);
         }
         if (req.appointmentId() != null) {
-            lt.setAppointment(appointmentRepository.findById(req.appointmentId()).orElse(null));
+            lt.setAppointment(appointmentRepository.findById(req.appointmentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Appointment not found")));
         }
         if (req.catalogTestId() != null) {
             LabTestCatalog cat = catalogRepository.findById(req.catalogTestId())
@@ -132,7 +137,8 @@ public class LabService {
             lt.setCategory(req.category() != null && !req.category().isBlank() ? req.category().trim() : "General");
         }
         if (req.assignedTechUserId() != null) {
-            lt.setAssignedTech(userRepository.findById(req.assignedTechUserId()).orElse(null));
+            lt.setAssignedTech(userRepository.findById(req.assignedTechUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Technician not found")));
         }
         lt.setPriority(req.priority() != null && !req.priority().isBlank() ? req.priority().trim().toUpperCase() : "ROUTINE");
         lt.setClinicalNotes(req.clinicalNotes());
