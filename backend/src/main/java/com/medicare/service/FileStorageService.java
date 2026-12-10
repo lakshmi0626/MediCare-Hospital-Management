@@ -131,13 +131,20 @@ public class FileStorageService {
             throw new BadRequestException("File path must not be empty");
         }
         try {
+            Path realRoot = rootUploadDir.toRealPath();
             Path resolved = rootUploadDir.resolve(relativePath).normalize();
-            if (!resolved.startsWith(rootUploadDir) || resolved.equals(rootUploadDir) || !Files.exists(resolved) || Files.isDirectory(resolved)) {
+            if (!resolved.startsWith(rootUploadDir) || resolved.equals(rootUploadDir)) {
                 throw new ResourceNotFoundException("Requested file not found");
             }
-            return new UrlResource(resolved.toUri());
+            Path realResolved = resolved.toRealPath();
+            if (!realResolved.startsWith(realRoot) || Files.isDirectory(realResolved)) {
+                throw new ResourceNotFoundException("Requested file not found");
+            }
+            return new UrlResource(realResolved.toUri());
         } catch (MalformedURLException ex) {
             throw new ResourceNotFoundException("Invalid file reference");
+        } catch (IOException ex) {
+            throw new ResourceNotFoundException("Requested file not found");
         }
     }
 
