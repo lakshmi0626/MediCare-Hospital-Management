@@ -48,7 +48,12 @@ public class FileStorageService {
             throw new BadRequestException("File size exceeds 10 MB limit");
         }
 
-        String originalName = file.getOriginalFilename() == null ? "document" : Paths.get(file.getOriginalFilename()).getFileName().toString();
+        String rawOriginalName = file.getOriginalFilename() == null ? "document" : file.getOriginalFilename();
+        int lastSeparator = Math.max(rawOriginalName.lastIndexOf('/'), rawOriginalName.lastIndexOf('\\'));
+        String originalName = rawOriginalName.substring(lastSeparator + 1);
+        if (originalName.isBlank()) {
+            throw new BadRequestException("Uploaded filename must not be empty");
+        }
         String sanitizedName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
         if (sanitizedName.length() > 180) {
             throw new BadRequestException("Filename must not exceed 180 characters");
