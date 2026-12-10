@@ -59,6 +59,7 @@ public class ClinicalService {
     }
 
     public List<MedicalRecordDto> getPatientMedicalRecords(Long patientId, UserPrincipal principal) {
+        validateRequiredId(patientId, "Patient ID");
         Patient p = patientRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         enforcePatientAccess(p, principal);
@@ -120,6 +121,7 @@ public class ClinicalService {
     }
 
     public List<VitalSignsDto> getPatientVitals(Long patientId, UserPrincipal principal) {
+        validateRequiredId(patientId, "Patient ID");
         Patient p = patientRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         enforcePatientAccess(p, principal);
@@ -388,6 +390,10 @@ public class ClinicalService {
                 v.getPulseRate(), v.getOxygenSaturation(), v.getRespiratoryRate(),
                 v.getWeightKg(), v.getHeightCm(), v.getCareNotes(), v.getRecordedAt()
         );
+    }
+
+    private void validateRequiredId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     public PrescriptionDto toPrescriptionDto(Prescription rx) {
