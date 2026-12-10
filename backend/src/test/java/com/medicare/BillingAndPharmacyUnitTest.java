@@ -129,6 +129,21 @@ class BillingAndPharmacyUnitTest {
                 .hasMessageContaining("Tax");
     }
     @Test
+    void invoiceCreationRejectsInvalidPatientAndUnknownAppointmentReferences() {
+        var item = List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, new BigDecimal("100.00")));
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(0L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(1L, 0L, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(1L, 999999L, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(com.medicare.exception.ResourceNotFoundException.class)
+                .hasMessageContaining("Appointment");
+    }
+
+    @Test
     void rejectsMalformedInvoiceLineItemsBeforeCalculatingTotals() {
         InvoiceRequest blankDescription = new InvoiceRequest(
                 1L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid line",
