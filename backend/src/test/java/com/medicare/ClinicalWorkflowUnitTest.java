@@ -42,11 +42,26 @@ class ClinicalWorkflowUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("past");
 
+        LocalDate today = LocalDate.now();
+        LocalTime pastTime = LocalTime.now().minusMinutes(1);
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(1L, 1L, null, today, pastTime, pastTime.plusMinutes(30), "Late booking", null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("time cannot be in the past");
+
         LocalDate futureDate = LocalDate.now().plusDays(15);
         AppointmentDto created = appointmentService.bookAppointment(
                 new AppointmentRequest(1L, 1L, null, futureDate, LocalTime.of(16, 0), LocalTime.of(16, 30), "Checkup", null),
                 null);
         assertThat(created.appointmentCode()).startsWith("APT-");
+
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(today, pastTime, pastTime.plusMinutes(30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("time cannot be in the past");
 
         // Invalid end time on reschedule -> 400
         assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
