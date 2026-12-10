@@ -40,6 +40,18 @@ class FileStorageServiceValidationTest {
     }
 
     @Test
+    void rejectsFilenamesLongerThanTheSupportedLimit() {
+        String longName = "a".repeat(177) + ".pdf";
+        MockMultipartFile upload = new MockMultipartFile(
+                "file", longName, "application/pdf", "%PDF-1.7\\nsample".getBytes()
+        );
+
+        assertThatThrownBy(() -> fileStorageService.store(upload, "reports"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("180 characters");
+    }
+
+    @Test
     void rejectsEmptyUploads() {
         MockMultipartFile upload = new MockMultipartFile(
                 "file", "empty.pdf", "application/pdf", new byte[0]
