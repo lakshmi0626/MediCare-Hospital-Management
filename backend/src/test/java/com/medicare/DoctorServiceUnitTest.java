@@ -82,6 +82,16 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsInvalidDoctorIdWhenListingAvailableSlots() {
+        assertThatThrownBy(() -> doctorService.getAvailableSlots(null, LocalDate.now().plusDays(1)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> doctorService.getAvailableSlots(0L, LocalDate.now().plusDays(1)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Doctor ID");
+    }
+
+    @Test
     void rejectsMissingAvailabilityPayloadAndInvalidDoctorId() {
         assertThatThrownBy(() -> doctorService.saveAvailability(1L, null))
                 .isInstanceOf(BadRequestException.class)
