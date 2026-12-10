@@ -190,7 +190,10 @@ public class BillingService {
         if (req == null) {
             throw new BadRequestException("Payment request is required");
         }
-        if (req.invoiceId() == null || req.invoiceId() <= 0) {
+        if (req.invoiceId() == null) {
+            throw new BadRequestException("Invoice is required");
+        }
+        if (req.invoiceId() <= 0) {
             throw new BadRequestException("A valid invoice ID is required");
         }
         Invoice inv = invoiceRepository.findById(req.invoiceId())
