@@ -139,6 +139,13 @@ public class PatientService {
         if (req.fullName() == null || req.fullName().isBlank()) {
             throw new BadRequestException("Patient name is required");
         }
+        requireMaxLength(req.fullName(), 150, "Patient name");
+        requireMaxLength(req.gender(), 20, "Patient gender");
+        requireMaxLength(req.phone(), 30, "Patient phone");
+        requireMaxLength(req.email(), 150, "Patient email");
+        requireMaxLength(req.emergencyContactName(), 150, "Emergency contact name");
+        requireMaxLength(req.emergencyContactPhone(), 30, "Emergency contact phone");
+        requireMaxLength(req.bloodGroup(), 10, "Blood group");
         if (req.gender() == null || req.gender().isBlank()) {
             throw new BadRequestException("Patient gender is required");
         }
@@ -160,6 +167,12 @@ public class PatientService {
         p.setBloodGroup(req.bloodGroup() != null && !req.bloodGroup().isBlank() ? req.bloodGroup().trim().toUpperCase() : null);
         p.setAllergies(trimToNull(req.allergies()));
         p.setChronicConditions(trimToNull(req.chronicConditions()));
+    }
+
+    private void requireMaxLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+        }
     }
 
     private String trimToNull(String value) {

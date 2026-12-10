@@ -65,6 +65,26 @@ class PatientServiceValidationTest {
         assertThat(created.chronicConditions()).isNull();
     }
     @Test
+    void rejectsPatientFieldsLongerThanTheirDatabaseColumnLimits() {
+        PatientRequest longName = new PatientRequest(
+                "N".repeat(151), LocalDate.of(1990, 1, 1), "Female", "9876543210",
+                null, null, null, null, null, null, null);
+        PatientRequest longPhone = new PatientRequest(
+                "Test Patient", LocalDate.of(1990, 1, 1), "Female", "9".repeat(31),
+                null, null, null, null, null, null, null);
+        PatientRequest longEmail = new PatientRequest(
+                "Test Patient", LocalDate.of(1990, 1, 1), "Female", "9876543210",
+                "a".repeat(140) + "@example.com", null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> patientService.createPatient(longName))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("150 characters");
+        assertThatThrownBy(() -> patientService.createPatient(longPhone))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("30 characters");
+        assertThatThrownBy(() -> patientService.createPatient(longEmail))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("150 characters");
+    }
+
+    @Test
     void rejectsMissingPatientProfilePayloadWithControlledError() {
         assertThatThrownBy(() -> patientService.createPatient(null))
                 .isInstanceOf(BadRequestException.class)
