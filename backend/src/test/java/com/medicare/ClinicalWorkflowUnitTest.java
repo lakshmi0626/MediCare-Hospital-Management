@@ -56,6 +56,15 @@ class ClinicalWorkflowUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("End time");
 
+        // A no-show is terminal and must not be reopened through rescheduling.
+        appointmentService.updateStatus(created.id(), "NO_SHOW", null);
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(futureDate.plusDays(1), LocalTime.of(11, 0), LocalTime.of(11, 30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no-show");
+
         // Cancel appointment -> cannot send reminder or transition status back to SCHEDULED
         appointmentService.updateStatus(created.id(), "CANCELLED", null);
 

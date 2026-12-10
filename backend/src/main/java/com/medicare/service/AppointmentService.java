@@ -154,8 +154,10 @@ public class AppointmentService {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         enforceWriteAccess(a, principal);
-        if (a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED) {
-            throw new BadRequestException("Cannot reschedule a completed or cancelled appointment");
+        if (a.getStatus() == AppointmentStatus.COMPLETED
+                || a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW) {
+            throw new BadRequestException("Cannot reschedule a completed, cancelled, or no-show appointment");
         }
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Rescheduled appointment date cannot be in the past");
