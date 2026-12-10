@@ -68,6 +68,21 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsMissingAvailabilityPayloadAndInvalidDoctorId() {
+        assertThatThrownBy(() -> doctorService.saveAvailability(1L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Availability day");
+        assertThatThrownBy(() -> doctorService.saveAvailability(null,
+                new AvailabilityRequest(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), 30, true)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> doctorService.saveAvailability(1L,
+                new AvailabilityRequest(null, LocalTime.of(9, 0), LocalTime.of(10, 0), 30, true)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Availability day");
+    }
+
+    @Test
     void rejectsOverlappingAvailabilityWindowsForTheSameDay() {
         DoctorDto created = doctorService.createDoctor(new DoctorRequest(
                 "Dr. Schedule", 1L, "Cardiology", "DM", 8, "9876501235", "schedule.doc@medicare.example",
