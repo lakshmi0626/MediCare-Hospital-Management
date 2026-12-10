@@ -40,6 +40,7 @@ class FileStorageServiceValidationTest {
     }
 
     @Test
+
     void stripsWindowsAndUnixPathComponentsFromOriginalFilename() {
         MockMultipartFile upload = new MockMultipartFile(
                 "file", "C:\\private\\report.pdf", "application/pdf", "%PDF-1.7\\nsample".getBytes()
@@ -49,6 +50,30 @@ class FileStorageServiceValidationTest {
 
         assertThat(stored.originalName()).isEqualTo("report.pdf");
         assertThat(stored.relativePath()).startsWith("reports/");
+=======
+    void rejectsUploadsLargerThanTenMegabytes() {
+        byte[] oversizedContent = new byte[10 * 1024 * 1024 + 1];
+        MockMultipartFile oversized = new MockMultipartFile(
+                "file", "large.pdf", "application/pdf", oversizedContent
+        );
+
+        assertThatThrownBy(() -> fileStorageService.store(oversized, "reports"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("10 MB");
+    }
+
+    @Test
+    void rejectsFilenamesLongerThanTheSupportedLimit() {
+        String longName = "a".repeat(177) + ".pdf";
+        MockMultipartFile upload = new MockMultipartFile(
+                "file", longName, "application/pdf", "%PDF-1.7\\nsample".getBytes()
+        );
+
+        assertThatThrownBy(() -> fileStorageService.store(upload, "reports"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("180 characters");
+
+
     }
 
     @Test

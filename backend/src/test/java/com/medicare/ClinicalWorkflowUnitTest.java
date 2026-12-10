@@ -94,6 +94,26 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void appointmentBookingRejectsOverlongReasonAndNotesBeforeDatabaseAccess() {
+        String longText = "x".repeat(2001);
+        AppointmentRequest longReason = new AppointmentRequest(
+                1L, 1L, null, LocalDate.now().plusDays(5), LocalTime.of(10, 0),
+                LocalTime.of(10, 30), longText, null);
+        AppointmentRequest longNotes = new AppointmentRequest(
+                1L, 1L, null, LocalDate.now().plusDays(5), LocalTime.of(10, 0),
+                LocalTime.of(10, 30), "Checkup", longText);
+
+        assertThatThrownBy(() -> appointmentService.bookAppointment(longReason, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("reason")
+                .hasMessageContaining("2000");
+        assertThatThrownBy(() -> appointmentService.bookAppointment(longNotes, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("notes")
+                .hasMessageContaining("2000");
+    }
+
+    @Test
     void appointmentStatusUpdateRejectsMissingStatusInsteadOfFailingWithNullPointer() {
         assertThatThrownBy(() -> appointmentService.updateStatus(1L, null, null))
                 .isInstanceOf(BadRequestException.class)
