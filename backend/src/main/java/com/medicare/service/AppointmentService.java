@@ -106,6 +106,9 @@ public class AppointmentService {
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Appointment date cannot be in the past");
         }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Appointment time cannot be in the past");
+        }
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
         if (!endTime.isAfter(req.startTime())) {
             throw new BadRequestException("End time must be after start time");
@@ -113,7 +116,7 @@ public class AppointmentService {
 
         // Pessimistic lock check to prevent concurrent double booking
         List<Appointment> conflicts = appointmentRepository.findConflictingActiveAppointments(
-                doctor.getId(), req.appointmentDate(), req.startTime());
+                doctor.getId(), req.appointmentDate(), req.startTime(), endTime);
         if (!conflicts.isEmpty()) {
             throw new ConflictException("This time slot is already booked for " + doctor.getFullName());
         }
@@ -154,11 +157,16 @@ public class AppointmentService {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         enforceWriteAccess(a, principal);
-        if (a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED) {
-            throw new BadRequestException("Cannot reschedule a completed or cancelled appointment");
+        if (a.getStatus() == AppointmentStatus.COMPLETED
+                || a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW) {
+            throw new BadRequestException("Cannot reschedule a completed, cancelled, or no-show appointment");
         }
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Rescheduled appointment date cannot be in the past");
+        }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Rescheduled appointment time cannot be in the past");
         }
 
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
@@ -166,7 +174,7 @@ public class AppointmentService {
             throw new BadRequestException("End time must be after start time");
         }
         List<Appointment> conflicts = appointmentRepository.findConflictingActiveAppointments(
-                a.getDoctor().getId(), req.appointmentDate(), req.startTime());
+                a.getDoctor().getId(), req.appointmentDate(), req.startTime(), endTime);
         final Long appointmentId = a.getId();
         boolean hasOtherConflict = conflicts.stream().anyMatch(c -> !c.getId().equals(appointmentId));
         if (hasOtherConflict) {
@@ -193,6 +201,10 @@ public class AppointmentService {
     public AppointmentDto updateStatus(Long id, String statusStr, UserPrincipal principal) {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new BadRequestException("Appointment status is required");
+        }
 
         AppointmentStatus next;
         try {
