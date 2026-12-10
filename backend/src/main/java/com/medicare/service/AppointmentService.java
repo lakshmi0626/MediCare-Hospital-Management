@@ -84,6 +84,10 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDto bookAppointment(AppointmentRequest req, UserPrincipal principal) {
+        if (req == null) throw new BadRequestException("Appointment request is required");
+        if (req.patientId() == null || req.doctorId() == null || req.appointmentDate() == null || req.startTime() == null) {
+            throw new BadRequestException("Patient, doctor, appointment date, and start time are required");
+        }
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         if (principal != null && principal.getRoleName() == RoleName.PATIENT) {
@@ -154,6 +158,9 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentDto rescheduleAppointment(Long id, RescheduleRequest req, UserPrincipal principal) {
+        if (req == null || req.appointmentDate() == null || req.startTime() == null) {
+            throw new BadRequestException("Reschedule request, appointment date, and start time are required");
+        }
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         enforceWriteAccess(a, principal);

@@ -35,6 +35,20 @@ class DoctorServiceUnitTest {
     private AppointmentService appointmentService;
 
     @Test
+    void rejectsMissingAppointmentAndReschedulePayloads() {
+        assertThatThrownBy(() -> appointmentService.bookAppointment(null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Appointment request is required");
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(1L, null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Reschedule request");
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(null, 1L, null, LocalDate.now().plusDays(1), LocalTime.of(10, 0), null, null, null), null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Patient, doctor");
+    }
+
+    @Test
     void rejectsNegativeDoctorFeeOrExperienceAndMissingAvailability() {
         DoctorRequest negativeFee = new DoctorRequest(
                 "Dr. Neg", 1L, "Cardiology", "MD", 5, "9876543210", "neg@medicare.example",
