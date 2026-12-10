@@ -89,6 +89,9 @@ public class AppointmentService {
         if (req.patientId() == null || req.doctorId() == null || req.appointmentDate() == null || req.startTime() == null) {
             throw new BadRequestException("Patient, doctor, appointment date, and start time are required");
         }
+        validatePositiveId(req.patientId(), "Patient ID");
+        validatePositiveId(req.doctorId(), "Doctor ID");
+        validateOptionalPositiveId(req.departmentId(), "Department ID");
         validateAppointmentText(req.reason(), "reason");
         validateAppointmentText(req.notes(), "notes");
         Patient patient = patientRepository.findById(req.patientId())
@@ -265,6 +268,14 @@ public class AppointmentService {
                 "REMINDER", "/appointments");
         auditService.log("SEND_APPOINTMENT_REMINDER", "APPOINTMENT", a.getAppointmentCode(), "Dispatched in-portal reminder");
         return toDto(a);
+    }
+
+    private void validatePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+    }
+
+    private void validateOptionalPositiveId(Long id, String fieldName) {
+        if (id != null && id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     private void validateAppointmentId(Long id) {
