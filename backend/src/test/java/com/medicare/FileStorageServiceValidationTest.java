@@ -28,7 +28,7 @@ class FileStorageServiceValidationTest {
     @Test
     void storesAllowedFileAndLoadsItFromTheGeneratedRelativePath() throws Exception {
         MockMultipartFile upload = new MockMultipartFile(
-                "file", "report.pdf", "application/pdf", "sample report".getBytes()
+                "file", "report.pdf", "application/pdf", "%PDF-1.7\\nsample report".getBytes()
         );
 
         FileStorageService.StoredFile stored = fileStorageService.store(upload, "reports");
@@ -65,9 +65,20 @@ class FileStorageServiceValidationTest {
     }
 
     @Test
+    void rejectsFilesWhoseBytesDoNotMatchTheirDeclaredPdfType() {
+        MockMultipartFile disguised = new MockMultipartFile(
+                "file", "report.pdf", "application/pdf", "this is not a PDF".getBytes()
+        );
+
+        assertThatThrownBy(() -> fileStorageService.store(disguised, "reports"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("content");
+    }
+
+    @Test
     void rejectsUnsafeFolderNamesAndFileReferences() {
         MockMultipartFile upload = new MockMultipartFile(
-                "file", "report.pdf", "application/pdf", "content".getBytes()
+                "file", "report.pdf", "application/pdf", "%PDF-1.7\\ncontent".getBytes()
         );
 
         assertThatThrownBy(() -> fileStorageService.store(upload, "../outside"))
