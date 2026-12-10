@@ -82,6 +82,23 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsIncompleteDoctorLoginCredentials() {
+        DoctorRequest usernameOnly = new DoctorRequest(
+                "Dr. Login", 1L, "Cardiology", "MD", 5, "9876501236", "login.doc@medicare.example",
+                new BigDecimal("500.00"), null, null, true, "doctor.login", null);
+        assertThatThrownBy(() -> doctorService.createDoctor(usernameOnly))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Both username and password are required");
+
+        DoctorRequest passwordOnly = new DoctorRequest(
+                "Dr. Login", 1L, "Cardiology", "MD", 5, "9876501237", "login2.doc@medicare.example",
+                new BigDecimal("500.00"), null, null, true, null, "StrongPass@123");
+        assertThatThrownBy(() -> doctorService.createDoctor(passwordOnly))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Both username and password are required");
+    }
+
+    @Test
     void createsDoctorWithUniqueCodeAndClampsSlotDuration() {
         DoctorDto created = doctorService.createDoctor(new DoctorRequest(
                 "Dr. Valid", 1L, "Cardiology", "DM", 8, "9876501234", "valid.doc@medicare.example",
