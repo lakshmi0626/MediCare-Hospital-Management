@@ -58,6 +58,15 @@ public class LabService {
 
     @Transactional
     public LabTestCatalog createCatalogItem(LabTestCatalogRequest req) {
+        if (req == null) throw new BadRequestException("Lab catalog request is required");
+        requireCatalogText(req.testCode(), 40, "Test code");
+        requireCatalogText(req.name(), 150, "Test name");
+        requireCatalogText(req.category(), 80, "Test category");
+        requireCatalogText(req.sampleType(), 80, "Sample type");
+        requireOptionalCatalogText(req.normalRange(), 120, "Normal range");
+        requireOptionalCatalogText(req.unit(), 30, "Unit");
+        if (req.fee() == null || req.fee().signum() < 0) throw new BadRequestException("Lab test fee must be zero or greater");
+        if (req.turnaroundHours() < 1) throw new BadRequestException("Turnaround hours must be positive");
         LabTestCatalog c = new LabTestCatalog();
         c.setTestCode(req.testCode().trim().toUpperCase());
         c.setName(req.name().trim());
@@ -265,6 +274,15 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
+    }
+
+    private void requireCatalogText(String value, int maxLength, String fieldName) {
+        if (value == null || value.isBlank()) throw new BadRequestException(fieldName + " is required");
+        if (value.trim().length() > maxLength) throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+    }
+
+    private void requireOptionalCatalogText(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
     }
 
     private void validateOptionalId(Long id, String fieldName) {
