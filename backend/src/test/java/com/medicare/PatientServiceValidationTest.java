@@ -24,6 +24,27 @@ class PatientServiceValidationTest {
     private PatientService patientService;
 
     @Test
+    void rejectsBlankRequiredPatientProfileFieldsWithControlledErrors() {
+        PatientRequest blankName = new PatientRequest(
+                "   ", null, "Female", "9876543210", null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> patientService.createPatient(blankName))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("name is required");
+
+        PatientRequest blankGender = new PatientRequest(
+                "Test Patient", null, "  ", "9876543210", null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> patientService.createPatient(blankGender))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("gender is required");
+
+        PatientRequest blankPhone = new PatientRequest(
+                "Test Patient", null, "Female", "  ", null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> patientService.createPatient(blankPhone))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("phone is required");
+    }
+
+    @Test
     void rejectsFutureDateOfBirthAndNormalizesOptionalFields() {
         PatientRequest futureDob = new PatientRequest(
                 "Future Baby", LocalDate.now().plusDays(1), "Female", "9876543210",
