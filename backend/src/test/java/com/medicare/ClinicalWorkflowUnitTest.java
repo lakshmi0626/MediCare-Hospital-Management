@@ -48,6 +48,15 @@ class ClinicalWorkflowUnitTest {
                 null);
         assertThat(created.appointmentCode()).startsWith("APT-");
 
+        // A no-show is terminal and must not be reopened through rescheduling.
+        appointmentService.updateStatus(created.id(), "NO_SHOW", null);
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(futureDate.plusDays(1), LocalTime.of(11, 0), LocalTime.of(11, 30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no-show");
+
         // Invalid end time on reschedule -> 400
         assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
                 created.id(),
