@@ -80,6 +80,12 @@ class ClinicalWorkflowUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("no-show");
 
+=======
+
+        // Cancel appointment -> cannot send reminder or transition status back to SCHEDULED
+        appointmentService.updateStatus(created.id(), "CANCELLED", null);
+
+
         // NO_SHOW appointments cannot be reopened by changing their status or rescheduling.
         appointmentService.updateStatus(created.id(), "NO_SHOW", null);
         assertThatThrownBy(() -> appointmentService.updateStatus(created.id(), "SCHEDULED", null))

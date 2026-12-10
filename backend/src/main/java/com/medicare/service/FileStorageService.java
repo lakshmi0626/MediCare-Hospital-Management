@@ -66,6 +66,13 @@ public class FileStorageService {
         if (!expectedContentType.equals(contentType)) {
             throw new BadRequestException("File extension does not match its content type");
         }
+        try {
+            if (!hasExpectedFileSignature(ext, file.getBytes())) {
+                throw new BadRequestException("Uploaded file content does not match its extension");
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not inspect uploaded file content", ex);
+        }
 
         if (subFolder == null || subFolder.isBlank()) {
             throw new BadRequestException("Storage folder must be specified");
@@ -95,6 +102,28 @@ public class FileStorageService {
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to store uploaded file", ex);
         }
+    }
+
+    private boolean hasExpectedFileSignature(String extension, byte[] bytes) {
+        return switch (extension) {
+            case "pdf" -> startsWith(bytes, new byte[] {'%', 'P', 'D', 'F', '-'});
+            case "png" -> startsWith(bytes, new byte[] {
+                    (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A
+            });
+            case "jpg", "jpeg" -> startsWith(bytes, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+            case "webp" -> bytes.length >= 12
+                    && startsWith(bytes, new byte[] {'R', 'I', 'F', 'F'})
+                    && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            default -> false;
+        };
+    }
+
+    private boolean startsWith(byte[] value, byte[] prefix) {
+        if (value.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) {
+            if (value[i] != prefix[i]) return false;
+        }
+        return true;
     }
 
     public Resource loadAsResource(String relativePath) {
