@@ -83,6 +83,25 @@ class ClinicalServiceUnitTest {
     }
 
     @Test
+    void rejectsNonPositivePrescriptionLinkedRecordIds() {
+        PrescriptionRequest invalidPatient = new PrescriptionRequest(
+                0L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", "500mg", "BID", "5 days", 2, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(invalidPatient, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        PrescriptionRequest invalidAppointment = new PrescriptionRequest(
+                1L, 1L, -1L, null, null,
+                List.of(new PrescriptionItemRequest(null, "Paracetamol", "500mg", "BID", "5 days", 2, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(invalidAppointment, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        PrescriptionRequest invalidMedicine = new PrescriptionRequest(
+                1L, 1L, null, null, null,
+                List.of(new PrescriptionItemRequest(0L, null, "500mg", "BID", "5 days", 2, null)));
+        assertThatThrownBy(() -> clinicalService.createPrescription(invalidMedicine, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Medicine ID");
+    }
+
+    @Test
     void rejectsIncompletePrescriptionItemsAndNonPositiveQuantities() {
         PrescriptionRequest missingDosage = new PrescriptionRequest(
                 1L, 1L, null, null, null,
