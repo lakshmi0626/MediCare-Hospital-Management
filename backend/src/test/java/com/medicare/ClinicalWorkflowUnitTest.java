@@ -42,11 +42,26 @@ class ClinicalWorkflowUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("past");
 
+        LocalDate today = LocalDate.now();
+        LocalTime pastTime = LocalTime.now().minusMinutes(1);
+        assertThatThrownBy(() -> appointmentService.bookAppointment(
+                new AppointmentRequest(1L, 1L, null, today, pastTime, pastTime.plusMinutes(30), "Late booking", null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("time cannot be in the past");
+
         LocalDate futureDate = LocalDate.now().plusDays(15);
         AppointmentDto created = appointmentService.bookAppointment(
                 new AppointmentRequest(1L, 1L, null, futureDate, LocalTime.of(16, 0), LocalTime.of(16, 30), "Checkup", null),
                 null);
         assertThat(created.appointmentCode()).startsWith("APT-");
+
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(today, pastTime, pastTime.plusMinutes(30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("time cannot be in the past");
 
         // Invalid end time on reschedule -> 400
         assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
@@ -56,13 +71,43 @@ class ClinicalWorkflowUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("End time");
 
+        // A no-show is terminal and must not be reopened through rescheduling.
+        appointmentService.updateStatus(created.id(), "NO_SHOW", null);
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(futureDate.plusDays(1), LocalTime.of(11, 0), LocalTime.of(11, 30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no-show");
+
+=======
+
         // Cancel appointment -> cannot send reminder or transition status back to SCHEDULED
         appointmentService.updateStatus(created.id(), "CANCELLED", null);
 
-        assertThatThrownBy(() -> appointmentService.sendReminder(created.id()))
+
+        // NO_SHOW appointments cannot be reopened by changing their status or rescheduling.
+        appointmentService.updateStatus(created.id(), "NO_SHOW", null);
+        assertThatThrownBy(() -> appointmentService.updateStatus(created.id(), "SCHEDULED", null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no_show");
+        assertThatThrownBy(() -> appointmentService.rescheduleAppointment(
+                created.id(),
+                new RescheduleRequest(futureDate.plusDays(2), LocalTime.of(11, 0), LocalTime.of(11, 30), null),
+                null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no-show");
+
+        // A separate cancelled appointment retains the closed-reminder regression coverage.
+        AppointmentDto cancelled = appointmentService.bookAppointment(
+                new AppointmentRequest(1L, 1L, null, futureDate, LocalTime.of(17, 0), LocalTime.of(17, 30), "Cancelled visit", null),
+                null);
+        appointmentService.updateStatus(cancelled.id(), "CANCELLED", null);
+
+        assertThatThrownBy(() -> appointmentService.sendReminder(cancelled.id()))
                 .isInstanceOf(BadRequestException.class);
 
-        assertThatThrownBy(() -> appointmentService.updateStatus(created.id(), "SCHEDULED", null))
+        assertThatThrownBy(() -> appointmentService.updateStatus(cancelled.id(), "SCHEDULED", null))
                 .isInstanceOf(BadRequestException.class);
     }
 

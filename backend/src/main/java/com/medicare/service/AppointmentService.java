@@ -106,6 +106,9 @@ public class AppointmentService {
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Appointment date cannot be in the past");
         }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Appointment time cannot be in the past");
+        }
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
         if (!endTime.isAfter(req.startTime())) {
             throw new BadRequestException("End time must be after start time");
@@ -154,11 +157,16 @@ public class AppointmentService {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
         enforceWriteAccess(a, principal);
-        if (a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED) {
-            throw new BadRequestException("Cannot reschedule a completed or cancelled appointment");
+        if (a.getStatus() == AppointmentStatus.COMPLETED
+                || a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW) {
+            throw new BadRequestException("Cannot reschedule a completed, cancelled, or no-show appointment");
         }
         if (req.appointmentDate().isBefore(LocalDate.now())) {
             throw new BadRequestException("Rescheduled appointment date cannot be in the past");
+        }
+        if (req.appointmentDate().isEqual(LocalDate.now()) && req.startTime().isBefore(LocalTime.now())) {
+            throw new BadRequestException("Rescheduled appointment time cannot be in the past");
         }
 
         LocalTime endTime = req.endTime() != null ? req.endTime() : req.startTime().plusMinutes(30);
@@ -212,7 +220,9 @@ public class AppointmentService {
             }
         }
 
-        if ((a.getStatus() == AppointmentStatus.COMPLETED || a.getStatus() == AppointmentStatus.CANCELLED)
+        if ((a.getStatus() == AppointmentStatus.COMPLETED
+                || a.getStatus() == AppointmentStatus.CANCELLED
+                || a.getStatus() == AppointmentStatus.NO_SHOW)
                 && a.getStatus() != next) {
             throw new BadRequestException("Cannot change status of a " + a.getStatus().name().toLowerCase() + " appointment");
         }
