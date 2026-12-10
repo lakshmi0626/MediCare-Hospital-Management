@@ -68,7 +68,6 @@ class DoctorServiceUnitTest {
     }
 
     @Test
-
     void rejectsOverlappingAvailabilityWindowsForTheSameDay() {
         DoctorDto created = doctorService.createDoctor(new DoctorRequest(
                 "Dr. Schedule", 1L, "Cardiology", "DM", 8, "9876501235", "schedule.doc@medicare.example",
@@ -83,8 +82,6 @@ class DoctorServiceUnitTest {
     }
 
     @Test
-=======
-
     void createsDoctorWithUniqueCodeAndClampsSlotDuration() {
         DoctorDto created = doctorService.createDoctor(new DoctorRequest(
                 "Dr. Valid", 1L, "Cardiology", "DM", 8, "9876501234", "valid.doc@medicare.example",
