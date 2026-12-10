@@ -35,7 +35,7 @@ class FileStorageServiceValidationTest {
 
         assertThat(stored.originalName()).isEqualTo("report.pdf");
         assertThat(stored.relativePath()).startsWith("reports/");
-        assertThat(stored.sizeBytes()).isEqualTo("sample report".length());
+        assertThat(stored.sizeBytes()).isEqualTo(upload.getSize());
         assertThat(fileStorageService.loadAsResource(stored.relativePath()).exists()).isTrue();
     }
 
