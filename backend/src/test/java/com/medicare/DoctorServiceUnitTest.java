@@ -1,10 +1,12 @@
 package com.medicare;
 
+import com.medicare.dto.ClinicalDtos.AppointmentRequest;
 import com.medicare.dto.ClinicalDtos.AvailabilityRequest;
 import com.medicare.dto.ClinicalDtos.DoctorDto;
 import com.medicare.dto.ClinicalDtos.DoctorRequest;
 import com.medicare.exception.BadRequestException;
 import com.medicare.exception.ResourceNotFoundException;
+import com.medicare.service.AppointmentService;
 import com.medicare.service.DoctorService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +30,9 @@ class DoctorServiceUnitTest {
 
     @Autowired
     private DoctorService doctorService;
+
+    @Autowired
+    private AppointmentService appointmentService;
 
     @Test
     void rejectsNegativeDoctorFeeOrExperienceAndMissingAvailability() {
@@ -45,6 +52,19 @@ class DoctorServiceUnitTest {
 
         assertThatThrownBy(() -> doctorService.deleteAvailability(999999L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void marksEverySlotOverlappingAnExistingAppointmentAsUnavailable() {
+        LocalDate monday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusWeeks(1);
+        appointmentService.bookAppointment(new AppointmentRequest(
+                1L, 1L, null, monday, LocalTime.of(9, 10), LocalTime.of(9, 40), "Overlap test", null), null);
+
+        var slots = doctorService.getAvailableSlots(1L, monday);
+        assertThat(slots).filteredOn(slot -> slot.startTime().equals(LocalTime.of(9, 0)))
+                .singleElement().extracting("available").isEqualTo(false);
+        assertThat(slots).filteredOn(slot -> slot.startTime().equals(LocalTime.of(9, 30)))
+                .singleElement().extracting("available").isEqualTo(false);
     }
 
     @Test
