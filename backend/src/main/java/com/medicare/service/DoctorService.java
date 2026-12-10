@@ -16,7 +16,6 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 public class DoctorService {
@@ -208,11 +207,11 @@ public class DoctorService {
             return List.of();
         }
 
-        Set<LocalTime> bookedStartTimes = appointmentRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date)
+        List<Appointment> bookedAppointments = appointmentRepository
+                .findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date)
                 .stream()
                 .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getStatus() != AppointmentStatus.NO_SHOW)
-                .map(Appointment::getStartTime)
-                .collect(Collectors.toSet());
+                .toList();
 
         List<TimeSlotDto> slots = new ArrayList<>();
         for (DoctorAvailability w : windows) {
@@ -220,7 +219,9 @@ public class DoctorService {
             LocalTime cursor = w.getStartTime();
             while (!cursor.plusMinutes(duration).isAfter(w.getEndTime())) {
                 LocalTime slotEnd = cursor.plusMinutes(duration);
-                boolean isAvailable = !bookedStartTimes.contains(cursor);
+                boolean isAvailable = bookedAppointments.stream().noneMatch(appointment ->
+                        appointment.getStartTime().isBefore(slotEnd)
+                                && appointment.getEndTime().isAfter(cursor));
                 if (date.equals(LocalDate.now()) && !cursor.isAfter(LocalTime.now())) {
                     isAvailable = false;
                 }
