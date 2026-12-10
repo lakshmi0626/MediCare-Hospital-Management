@@ -16,7 +16,6 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 public class DoctorService {
@@ -174,8 +173,10 @@ public class DoctorService {
                 .filter(existing -> existing.getStartTime().equals(req.startTime()))
                 .findFirst()
                 .orElseGet(DoctorAvailability::new);
+        Long existingAvailabilityId = av.getId();
         boolean overlapsAnotherWindow = daySchedules.stream()
-                .filter(existing -> av.getId() == null || !existing.getId().equals(av.getId()))
+                .filter(existing -> existingAvailabilityId == null
+                        || !existing.getId().equals(existingAvailabilityId))
                 .anyMatch(existing -> existing.getStartTime().isBefore(req.endTime())
                         && existing.getEndTime().isAfter(req.startTime()));
         if (overlapsAnotherWindow) {
@@ -219,11 +220,11 @@ public class DoctorService {
             return List.of();
         }
 
-        Set<LocalTime> bookedStartTimes = appointmentRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date)
+        List<Appointment> bookedAppointments = appointmentRepository
+                .findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date)
                 .stream()
                 .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getStatus() != AppointmentStatus.NO_SHOW)
-                .map(Appointment::getStartTime)
-                .collect(Collectors.toSet());
+                .toList();
 
         List<TimeSlotDto> slots = new ArrayList<>();
         for (DoctorAvailability w : windows) {
@@ -231,7 +232,14 @@ public class DoctorService {
             LocalTime cursor = w.getStartTime();
             while (!cursor.plusMinutes(duration).isAfter(w.getEndTime())) {
                 LocalTime slotEnd = cursor.plusMinutes(duration);
-                boolean isAvailable = !bookedStartTimes.contains(cursor);
+                boolean isAvailable = true;
+                for (Appointment appointment : bookedAppointments) {
+                    if (appointment.getStartTime().isBefore(slotEnd)
+                            && appointment.getEndTime().isAfter(cursor)) {
+                        isAvailable = false;
+                        break;
+                    }
+                }
                 if (date.equals(LocalDate.now()) && !cursor.isAfter(LocalTime.now())) {
                     isAvailable = false;
                 }
