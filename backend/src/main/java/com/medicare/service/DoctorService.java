@@ -166,10 +166,21 @@ public class DoctorService {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
 
-        DoctorAvailability av = availabilityRepository.findByDoctorIdOrderByDayOfWeekAscStartTimeAsc(doctorId).stream()
-                .filter(existing -> existing.getDayOfWeek() == req.dayOfWeek() && existing.getStartTime().equals(req.startTime()))
+        List<DoctorAvailability> daySchedules = availabilityRepository
+                .findByDoctorIdOrderByDayOfWeekAscStartTimeAsc(doctorId).stream()
+                .filter(existing -> existing.getDayOfWeek() == req.dayOfWeek())
+                .toList();
+        DoctorAvailability av = daySchedules.stream()
+                .filter(existing -> existing.getStartTime().equals(req.startTime()))
                 .findFirst()
                 .orElseGet(DoctorAvailability::new);
+        boolean overlapsAnotherWindow = daySchedules.stream()
+                .filter(existing -> av.getId() == null || !existing.getId().equals(av.getId()))
+                .anyMatch(existing -> existing.getStartTime().isBefore(req.endTime())
+                        && existing.getEndTime().isAfter(req.startTime()));
+        if (overlapsAnotherWindow) {
+            throw new BadRequestException("Availability windows for the same day cannot overlap");
+        }
 
         int duration = req.slotDurationMinutes() > 0 ? Math.min(120, Math.max(10, req.slotDurationMinutes())) : 30;
         av.setDoctor(doctor);
