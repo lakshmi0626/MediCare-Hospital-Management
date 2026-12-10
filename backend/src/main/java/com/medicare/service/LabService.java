@@ -191,6 +191,13 @@ public class LabService {
 
     @Transactional
     public LabTestDto enterResult(Long labTestId, LabResultRequest req, UserPrincipal principal) {
+        if (req == null || req.resultValue() == null || req.resultValue().isBlank()) {
+            throw new BadRequestException("Lab result value is required");
+        }
+        requireMaxLength(req.resultValue(), 255, "Lab result value");
+        requireMaxLength(req.referenceRange(), 150, "Reference range");
+        requireMaxLength(req.unit(), 40, "Result unit");
+        requireMaxLength(req.interpretation(), 40, "Result interpretation");
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         if (lt.getStatus() == LabTestStatus.DELIVERED) {
@@ -261,6 +268,12 @@ public class LabService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
+    }
+
+    private void requireMaxLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+        }
     }
 
     private boolean isAllowedStatusTransition(LabTestStatus current, LabTestStatus next) {
