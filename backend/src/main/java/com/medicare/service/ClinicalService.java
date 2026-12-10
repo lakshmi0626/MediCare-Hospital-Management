@@ -280,8 +280,10 @@ public class ClinicalService {
             if (!VALID_ADMISSION_STATUSES.contains(normalizedStatus)) {
                 throw new BadRequestException("Invalid admission status: " + status);
             }
-            if ("DISCHARGED".equalsIgnoreCase(adm.getStatus()) && !"DISCHARGED".equals(normalizedStatus)) {
-                throw new BadRequestException("Cannot reopen an already discharged admission");
+            String currentStatus = adm.getStatus() != null ? adm.getStatus().trim().toUpperCase() : "";
+            if (("DISCHARGED".equals(currentStatus) || "TRANSFERRED".equals(currentStatus))
+                    && !currentStatus.equals(normalizedStatus)) {
+                throw new BadRequestException("Cannot change a terminal " + currentStatus.toLowerCase() + " admission");
             }
             adm.setStatus(normalizedStatus);
             if ("DISCHARGED".equals(normalizedStatus) && adm.getDischargeDate() == null) {
