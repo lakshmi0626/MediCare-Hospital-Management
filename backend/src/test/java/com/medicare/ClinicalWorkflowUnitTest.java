@@ -108,11 +108,24 @@ class ClinicalWorkflowUnitTest {
         assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Invalid lab status");
+        assertThatThrownBy(() -> labService.updateStatus(1L, null, null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("required");
 
         LabTestDto lab = labService.createLabRequest(
                 new LabTestRequest(1L, 1L, null, null, "Thyroid Panel", "Endocrinology", null, "ROUTINE", "Morning fasting"),
                 null);
         assertThat(lab.requestCode()).startsWith("LAB-");
+
+        // A request cannot skip specimen collection and processing.
+        assertThatThrownBy(() -> labService.updateStatus(lab.id(), "DELIVERED", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invalid lab status transition");
+        labService.updateStatus(lab.id(), "SAMPLE_COLLECTED", null, null);
+        assertThatThrownBy(() -> labService.updateStatus(lab.id(), "REQUESTED", null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invalid lab status transition");
+        labService.updateStatus(lab.id(), "PROCESSING", null, null);
 
         labService.enterResult(
                 lab.id(),
