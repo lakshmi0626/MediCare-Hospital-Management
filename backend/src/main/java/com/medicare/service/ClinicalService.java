@@ -256,10 +256,13 @@ public class ClinicalService {
     @Transactional
     public AdmissionDto createAdmission(AdmissionRequest req) {
         if (req == null) throw new BadRequestException("Admission request is required");
-        if (req.patientId() == null || req.wardName() == null || req.wardName().isBlank()
+        if (req.patientId() == null || req.patientId() <= 0 || req.wardName() == null || req.wardName().isBlank()
                 || req.bedNumber() == null || req.bedNumber().isBlank()) {
-            throw new BadRequestException("Patient, ward, and bed are required");
+            throw new BadRequestException("A valid patient ID, ward, and bed are required");
         }
+        validateOptionalId(req.doctorId(), "Doctor ID");
+        validateOptionalId(req.departmentId(), "Department ID");
+        validateOptionalId(req.assignedNurseUserId(), "Assigned nurse user ID");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         String ward = req.wardName().trim();
