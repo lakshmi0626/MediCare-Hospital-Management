@@ -25,6 +25,20 @@ class NotificationServiceUnitTest {
     private UserRepository userRepository;
 
     @Test
+    void rejectsMissingOrNonPositiveNotificationAndUserIds() {
+        assertThatThrownBy(() -> notificationService.getUserNotifications(null))
+                .isInstanceOf(com.medicare.exception.BadRequestException.class);
+        assertThatThrownBy(() -> notificationService.getUnreadCount(0L))
+                .isInstanceOf(com.medicare.exception.BadRequestException.class);
+        assertThatThrownBy(() -> notificationService.markAllAsRead(-1L))
+                .isInstanceOf(com.medicare.exception.BadRequestException.class);
+        assertThatThrownBy(() -> notificationService.markAsRead(null, 1L))
+                .isInstanceOf(com.medicare.exception.BadRequestException.class);
+        assertThatThrownBy(() -> notificationService.markAsRead(1L, null))
+                .isInstanceOf(com.medicare.exception.BadRequestException.class);
+    }
+
+    @Test
     void enforcesOwnershipAndMarksAllUnreadNotificationsRead() {
         User admin = userRepository.findByUsername("admin").orElseThrow();
         User doctor = userRepository.findByUsername("dr.sharma").orElseThrow();
