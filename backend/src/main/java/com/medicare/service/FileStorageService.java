@@ -91,6 +91,11 @@ public class FileStorageService {
 
         try {
             Files.createDirectories(targetDir);
+            Path realRoot = rootUploadDir.toRealPath();
+            Path realTargetDir = targetDir.toRealPath();
+            if (!realTargetDir.startsWith(realRoot) || realTargetDir.equals(realRoot)) {
+                throw new BadRequestException("Storage folder resolves outside the upload directory");
+            }
             String storedFileName = UUID.randomUUID() + "_" + sanitizedName;
             Path targetPath = targetDir.resolve(storedFileName).normalize();
             if (!targetPath.startsWith(targetDir)) {
