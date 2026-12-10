@@ -27,6 +27,16 @@ class ClinicalServiceUnitTest {
     private ClinicalService clinicalService;
 
     @Test
+    void rejectsNullAndNonPositivePatientIdsForClinicalReadOperations() {
+        assertThatThrownBy(() -> clinicalService.getPatientMedicalRecords(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> clinicalService.getPatientMedicalRecords(0L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> clinicalService.getPatientVitals(-1L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+    }
+
+    @Test
     void rejectsMissingClinicalMutationPayloads() {
         assertThatThrownBy(() -> clinicalService.createMedicalRecord(null, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Medical record request");
