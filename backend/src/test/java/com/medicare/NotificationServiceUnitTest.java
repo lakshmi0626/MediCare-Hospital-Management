@@ -43,6 +43,20 @@ class NotificationServiceUnitTest {
         assertThat(notificationService.getUnreadCount(admin.getId())).isZero();
     }
     @Test
+    void boundsNotificationTypeAndRejectsExternalOrMalformedLinks() {
+        User admin = userRepository.findByUsername("admin").orElseThrow();
+        notificationService.notifyUser(admin, "Safe link", "Message", "T".repeat(80), "//evil.example/path");
+
+        var latest = notificationService.getUserNotifications(admin.getId()).get(0);
+        assertThat(latest.type()).hasSize(40);
+        assertThat(latest.linkPath()).isNull();
+
+        notificationService.notifyUser(admin, "Internal link", "Message", "INFO", "  /billing  ");
+        assertThat(notificationService.getUserNotifications(admin.getId()).get(0).linkPath())
+                .isEqualTo("/billing");
+    }
+
+    @Test
     void normalizesNotificationTextAndDefaultsBlankTypes() {
         User admin = userRepository.findByUsername("admin").orElseThrow();
         String longTitle = "T".repeat(250);
