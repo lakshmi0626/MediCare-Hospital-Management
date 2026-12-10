@@ -115,6 +115,8 @@ public class BillingService {
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Invoice must contain at least one line item");
         }
+        requirePositiveId(req.patientId(), "Patient ID");
+        requireOptionalPositiveId(req.appointmentId(), "Appointment ID");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
@@ -122,7 +124,8 @@ public class BillingService {
         inv.setInvoiceNumber(generateInvoiceNumber());
         inv.setPatient(patient);
         if (req.appointmentId() != null) {
-            inv.setAppointment(appointmentRepository.findById(req.appointmentId()).orElse(null));
+            inv.setAppointment(appointmentRepository.findById(req.appointmentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Appointment not found")));
         }
         if (principal != null) {
             userRepository.findById(principal.getId()).ifPresent(inv::setCreatedBy);
@@ -305,6 +308,14 @@ public class BillingService {
         }
         return paymentRepository.findAllByOrderByPaidAtDesc()
                 .stream().map(this::toPaymentDto).toList();
+    }
+
+    private void requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+    }
+
+    private void requireOptionalPositiveId(Long id, String fieldName) {
+        if (id != null && id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     private String generateInvoiceNumber() {
