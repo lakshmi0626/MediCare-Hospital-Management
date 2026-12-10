@@ -113,7 +113,7 @@ public class AppointmentService {
 
         // Pessimistic lock check to prevent concurrent double booking
         List<Appointment> conflicts = appointmentRepository.findConflictingActiveAppointments(
-                doctor.getId(), req.appointmentDate(), req.startTime());
+                doctor.getId(), req.appointmentDate(), req.startTime(), endTime);
         if (!conflicts.isEmpty()) {
             throw new ConflictException("This time slot is already booked for " + doctor.getFullName());
         }
@@ -166,7 +166,7 @@ public class AppointmentService {
             throw new BadRequestException("End time must be after start time");
         }
         List<Appointment> conflicts = appointmentRepository.findConflictingActiveAppointments(
-                a.getDoctor().getId(), req.appointmentDate(), req.startTime());
+                a.getDoctor().getId(), req.appointmentDate(), req.startTime(), endTime);
         final Long appointmentId = a.getId();
         boolean hasOtherConflict = conflicts.stream().anyMatch(c -> !c.getId().equals(appointmentId));
         if (hasOtherConflict) {
@@ -193,6 +193,10 @@ public class AppointmentService {
     public AppointmentDto updateStatus(Long id, String statusStr, UserPrincipal principal) {
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new BadRequestException("Appointment status is required");
+        }
 
         AppointmentStatus next;
         try {

@@ -28,13 +28,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         SELECT a FROM Appointment a
         WHERE a.doctor.id = :doctorId
           AND a.appointmentDate = :date
-          AND a.startTime = :startTime
+          AND a.startTime < :requestedEndTime
+          AND a.endTime > :requestedStartTime
           AND a.status NOT IN (com.medicare.entity.AppointmentStatus.CANCELLED, com.medicare.entity.AppointmentStatus.NO_SHOW)
         """)
     List<Appointment> findConflictingActiveAppointments(
             @Param("doctorId") Long doctorId,
             @Param("date") LocalDate date,
-            @Param("startTime") LocalTime startTime
+            @Param("requestedStartTime") LocalTime requestedStartTime,
+            @Param("requestedEndTime") LocalTime requestedEndTime
     );
 
     @Query("""

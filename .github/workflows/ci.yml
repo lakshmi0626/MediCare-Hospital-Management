@@ -6,10 +6,19 @@ on:
   pull_request:
     branches: [ main ]
 
+# CI only needs to read repository contents. Cancel superseded runs for the same ref.
+permissions:
+  contents: read
+
+concurrency:
+  group: medicare-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-tests:
     name: Backend Maven Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -25,6 +34,7 @@ jobs:
   frontend-checks:
     name: Frontend Tests & Production Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Set up Node.js 20
