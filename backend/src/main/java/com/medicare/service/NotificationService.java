@@ -27,8 +27,8 @@ public class NotificationService {
         n.setUser(user);
         n.setTitle(truncate(title.trim(), 180));
         n.setMessage(truncate(message.trim(), 1000));
-        n.setType(type != null && !type.isBlank() ? type.trim().toUpperCase() : "INFO");
-        n.setLinkPath(linkPath);
+        n.setType(truncate(type != null && !type.isBlank() ? type.trim().toUpperCase() : "INFO", 40));
+        n.setLinkPath(normalizeInternalLink(linkPath));
         notificationRepository.save(n);
     }
 
@@ -64,6 +64,16 @@ public class NotificationService {
         }
         unread.forEach(n -> n.setReadFlag(true));
         notificationRepository.saveAll(unread);
+    }
+
+    private String normalizeInternalLink(String linkPath) {
+        if (linkPath == null || linkPath.isBlank()) return null;
+        String normalized = linkPath.trim();
+        if (!normalized.startsWith("/") || normalized.startsWith("//")
+                || normalized.contains("\\\\") || normalized.chars().anyMatch(Character::isISOControl)) {
+            return null;
+        }
+        return truncate(normalized, 255);
     }
 
     private String truncate(String value, int maxLen) {
