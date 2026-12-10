@@ -67,6 +67,16 @@ class ClinicalWorkflowUnitTest {
     }
 
     @Test
+    void appointmentStatusUpdateRejectsMissingStatusInsteadOfFailingWithNullPointer() {
+        assertThatThrownBy(() -> appointmentService.updateStatus(1L, null, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("required");
+        assertThatThrownBy(() -> appointmentService.updateStatus(1L, "   ", null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("required");
+    }
+
+    @Test
     void labServiceRejectsInvalidStatusFiltersAndTerminalTransitions() {
         assertThatThrownBy(() -> labService.listLabRequests(null, "BOGUS_STATUS", null))
                 .isInstanceOf(BadRequestException.class)
