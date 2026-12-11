@@ -148,6 +148,9 @@ public class PatientService {
         requireMaxLength(req.emergencyContactName(), 150, "Emergency contact name");
         requireMaxLength(req.emergencyContactPhone(), 30, "Emergency contact phone");
         requireMaxLength(req.bloodGroup(), 10, "Blood group");
+        requireMaxLength(req.address(), 500, "Patient address");
+        requireMaxLength(req.allergies(), 2000, "Patient allergies");
+        requireMaxLength(req.chronicConditions(), 2000, "Chronic conditions");
         if (req.gender() == null || req.gender().isBlank()) {
             throw new BadRequestException("Patient gender is required");
         }
