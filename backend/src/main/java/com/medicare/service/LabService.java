@@ -104,6 +104,7 @@ public class LabService {
     }
 
     public LabTestDto getLabTest(Long id, UserPrincipal principal) {
+        validateRequiredId(id, "Lab test ID");
         LabTest lt = labTestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
@@ -165,6 +166,8 @@ public class LabService {
 
     @Transactional
     public LabTestDto updateStatus(Long id, String statusStr, Long assignedTechUserId, String sampleId) {
+        validateRequiredId(id, "Lab test ID");
+        validateOptionalId(assignedTechUserId, "Technician user ID");
         LabTest lt = labTestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         if (statusStr == null || statusStr.isBlank()) {
@@ -204,6 +207,8 @@ public class LabService {
 
     @Transactional
     public LabTestDto enterResult(Long labTestId, LabResultRequest req, UserPrincipal principal) {
+        validateRequiredId(labTestId, "Lab test ID");
+        if (req == null || req.resultValue() == null || req.resultValue().isBlank()) throw new BadRequestException("Lab result value is required");
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         if (lt.getStatus() == LabTestStatus.DELIVERED) {
@@ -245,6 +250,7 @@ public class LabService {
 
     @Transactional
     public LabTestDto uploadReportFile(Long labTestId, MultipartFile file, UserPrincipal principal) {
+        validateRequiredId(labTestId, "Lab test ID");
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         LabResult res = labResultRepository.findByLabTestId(labTestId)
@@ -258,6 +264,7 @@ public class LabService {
     }
 
     public PatientService.DocumentResource loadReportFile(Long labTestId, UserPrincipal principal) {
+        validateRequiredId(labTestId, "Lab test ID");
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
@@ -270,12 +277,17 @@ public class LabService {
     }
 
     public LabTest findAndCheckAccess(Long labTestId, UserPrincipal principal) {
+        validateRequiredId(labTestId, "Lab test ID");
         LabTest lt = labTestRepository.findById(labTestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lab test request not found"));
         enforceReadAccess(lt, principal);
         return lt;
     }
 
+
+    private void validateRequiredId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+=======
     private void requireCatalogText(String value, int maxLength, String fieldName) {
         if (value == null || value.isBlank()) throw new BadRequestException(fieldName + " is required");
         if (value.trim().length() > maxLength) throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
@@ -283,6 +295,7 @@ public class LabService {
 
     private void requireOptionalCatalogText(String value, int maxLength, String fieldName) {
         if (value != null && value.length() > maxLength) throw new BadRequestException(fieldName + " must not exceed " + maxLength + " characters");
+
     }
 
     private void validateOptionalId(Long id, String fieldName) {
