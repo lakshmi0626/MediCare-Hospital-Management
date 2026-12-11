@@ -49,6 +49,16 @@ class DoctorServiceUnitTest {
     }
 
     @Test
+    void rejectsNullAndNonPositiveDoctorProfileIdsBeforeRepositoryLookup() {
+        assertThatThrownBy(() -> doctorService.getDoctor(null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> doctorService.getDoctor(0L))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+        assertThatThrownBy(() -> doctorService.updateDoctor(-1L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Doctor ID");
+    }
+
+    @Test
     void rejectsMissingDoctorPayloadAndFieldsBeyondDatabaseColumnLengths() {
         assertThatThrownBy(() -> doctorService.createDoctor(null))
                 .isInstanceOf(BadRequestException.class)
