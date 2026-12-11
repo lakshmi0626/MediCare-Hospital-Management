@@ -35,6 +35,18 @@ class BillingAndPharmacyUnitTest {
     private PharmacyService pharmacyService;
 
     @Test
+    void pharmacyRejectsNonPositiveMedicineAndPatientIds() {
+        assertThatThrownBy(() -> pharmacyService.addBatch(new MedicineBatchRequest(
+                0L, "BATCH-ID-TEST", LocalDate.now().plusDays(10), 5,
+                new BigDecimal("2.00"), new BigDecimal("3.00"), "Supplier", LocalDate.now())))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("valid medicine ID");
+        assertThatThrownBy(() -> pharmacyService.createSale(new PharmacySaleRequest(
+                0L, null, "Customer", BigDecimal.ZERO, BigDecimal.ZERO, "CASH",
+                List.of(new PharmacySaleItemRequest(1L, null, 1))), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+    }
+
+    @Test
 
     void pharmacyRejectsNullMutationRequestsWithControlledErrors() {
         assertThatThrownBy(() -> pharmacyService.createMedicine(null))
@@ -62,6 +74,23 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Invoice is required");
 
+    }
+
+    @Test
+    void billingRejectsNonPositivePatientAppointmentAndInvoiceIds() {
+        InvoiceRequest invalidPatient = new InvoiceRequest(
+                0L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid patient",
+                List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, BigDecimal.ONE)));
+        assertThatThrownBy(() -> billingService.createInvoice(invalidPatient, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        InvoiceRequest invalidAppointment = new InvoiceRequest(
+                1L, -1L, null, BigDecimal.ZERO, BigDecimal.ZERO, "Invalid appointment",
+                List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, BigDecimal.ONE)));
+        assertThatThrownBy(() -> billingService.createInvoice(invalidAppointment, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> billingService.recordPayment(
+                new PaymentRequest(0L, BigDecimal.ONE, "CASH", null, null), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("invoice ID");
     }
 
     @Test
@@ -128,6 +157,21 @@ class BillingAndPharmacyUnitTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Tax");
     }
+    @Test
+    void invoiceCreationRejectsInvalidPatientAndUnknownAppointmentReferences() {
+        var item = List.of(new InvoiceItemRequest("CONSULTATION", "Visit", 1, new BigDecimal("100.00")));
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(0L, null, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(1L, 0L, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Appointment ID");
+        assertThatThrownBy(() -> billingService.createInvoice(
+                new InvoiceRequest(1L, 999999L, null, BigDecimal.ZERO, BigDecimal.ZERO, null, item), null))
+                .isInstanceOf(com.medicare.exception.ResourceNotFoundException.class)
+                .hasMessageContaining("Appointment");
+    }
+
     @Test
     void rejectsMalformedInvoiceLineItemsBeforeCalculatingTotals() {
         InvoiceRequest blankDescription = new InvoiceRequest(

@@ -112,9 +112,13 @@ public class BillingService {
         if (req == null) {
             throw new BadRequestException("Invoice request is required");
         }
+        validateRequiredId(req.patientId(), "Patient ID");
+        validateOptionalId(req.appointmentId(), "Appointment ID");
         if (req.items() == null || req.items().isEmpty()) {
             throw new BadRequestException("Invoice must contain at least one line item");
         }
+        requirePositiveId(req.patientId(), "Patient ID");
+        requireOptionalPositiveId(req.appointmentId(), "Appointment ID");
         Patient patient = patientRepository.findById(req.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
 
@@ -122,7 +126,8 @@ public class BillingService {
         inv.setInvoiceNumber(generateInvoiceNumber());
         inv.setPatient(patient);
         if (req.appointmentId() != null) {
-            inv.setAppointment(appointmentRepository.findById(req.appointmentId()).orElse(null));
+            inv.setAppointment(appointmentRepository.findById(req.appointmentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Appointment not found")));
         }
         if (principal != null) {
             userRepository.findById(principal.getId()).ifPresent(inv::setCreatedBy);
@@ -190,6 +195,9 @@ public class BillingService {
         }
         if (req.invoiceId() == null) {
             throw new BadRequestException("Invoice is required");
+        }
+        if (req.invoiceId() <= 0) {
+            throw new BadRequestException("A valid invoice ID is required");
         }
         Invoice inv = invoiceRepository.findById(req.invoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
@@ -305,6 +313,22 @@ public class BillingService {
         }
         return paymentRepository.findAllByOrderByPaidAtDesc()
                 .stream().map(this::toPaymentDto).toList();
+    }
+
+
+    private void requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+    }
+
+    private void requireOptionalPositiveId(Long id, String fieldName) {
+=======
+    private void validateRequiredId(Long id, String fieldName) {
+        if (id == null || id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
+    }
+
+    private void validateOptionalId(Long id, String fieldName) {
+
+        if (id != null && id <= 0) throw new BadRequestException(fieldName + " must be a positive integer");
     }
 
     private String generateInvoiceNumber() {
