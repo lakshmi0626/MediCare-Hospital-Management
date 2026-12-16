@@ -97,6 +97,16 @@ class PatientServiceValidationTest {
     }
 
     @Test
+    void rejectsNullAndNonPositivePatientResourceIdsBeforeRepositoryLookup() {
+        assertThatThrownBy(() -> patientService.getPatient(null, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> patientService.getPatient(0L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+        assertThatThrownBy(() -> patientService.findAndCheckAccess(-1L, null))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Patient ID");
+    }
+
+    @Test
     void rejectsMissingPatientProfilePayloadWithControlledError() {
         assertThatThrownBy(() -> patientService.createPatient(null))
                 .isInstanceOf(BadRequestException.class)

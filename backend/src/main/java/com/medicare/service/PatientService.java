@@ -121,6 +121,9 @@ public class PatientService {
     }
 
     public Patient findAndCheckAccess(Long patientId, UserPrincipal principal) {
+        if (patientId == null || patientId <= 0) {
+            throw new BadRequestException("Patient ID must be a positive integer");
+        }
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found"));
         if (principal != null && principal.getRoleName() == RoleName.PATIENT) {
