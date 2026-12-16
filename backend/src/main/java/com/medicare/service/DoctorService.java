@@ -62,6 +62,7 @@ public class DoctorService {
     }
 
     public DoctorDto getDoctor(Long id) {
+        validateDoctorId(id);
         return toDto(doctorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found")));
     }
@@ -128,6 +129,7 @@ public class DoctorService {
 
     @Transactional
     public DoctorDto updateDoctor(Long id, DoctorRequest req) {
+        validateDoctorId(id);
         validateDoctorMetrics(req);
         Doctor doc = doctorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
@@ -257,6 +259,10 @@ public class DoctorService {
             }
         }
         return slots;
+    }
+
+    private void validateDoctorId(Long id) {
+        if (id == null || id <= 0) throw new BadRequestException("Doctor ID must be a positive integer");
     }
 
     private void validateDoctorMetrics(DoctorRequest req) {
